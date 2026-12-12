@@ -47,6 +47,8 @@
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M15 5l4 4L9 19H5v-4z"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
     <symbol id="i-prompt" viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M11 17h8"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></symbol>
     <symbol id="i-codex" viewBox="0 0 24 24"><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(0 12 12)"/><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(60 12 12)"/><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(120 12 12)"/><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(180 12 12)"/><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(240 12 12)"/><rect x="9.2" y="3" width="5.6" height="11.2" rx="2.8" transform="rotate(300 12 12)"/></symbol>
     <symbol id="i-agent" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M6 18l2.1-2.1M15.9 8.1L18 6"/></symbol>
   </defs>
@@ -87,9 +89,13 @@
           <div id="recview">
             <canvas id="wave"></canvas>
           </div>
+          <div id="atts" hidden></div>
+          <input id="fphoto" type="file" accept="image/*" multiple hidden>
+          <input id="fcam" type="file" accept="image/*" capture="environment" hidden>
+          <input id="ffile" type="file" multiple hidden>
           <textarea id="input" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea>
           <div class="crow idle">
-            <button id="attach" class="ib sm" aria-label="Attach (soon)" disabled><svg><use href="#i-plus"/></svg></button>
+            <button id="attach" class="ib sm" aria-label="Attach"><svg><use href="#i-plus"/></svg></button>
             <button id="mic" class="ib sm" aria-label="Record voice"><svg><use href="#i-mic"/></svg></button>
             <span class="grow"></span>
             <span id="chip" hidden></span>

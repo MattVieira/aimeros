@@ -175,3 +175,19 @@ test('codex picker rows: number, label without (current), selection marker', () 
   const rows = pickerRows('  Select Model and Effort\n\n› 1. GPT-6.3-Astra (current)  Our most capable\n  2. GPT-6.1 Terra            Efficient\n');
   assert.deepStrictEqual(rows, [{ n: 1, label: 'GPT-6.3-Astra', sel: true }, { n: 2, label: 'GPT-6.1 Terra', sel: false }]);
 });
+
+test('attachments: hc put paths are lifted out of the text, for claude (with its image companion) and codex', () => {
+  const P = '/home/u/.local/state/herdr-core/default/files/t4w/mj1-cat.png';
+  const f = tmp([
+    { type: 'user', uuid: 'u1', message: { content: [{ type: 'text', text: '[Image #1]What is this?' }, { type: 'image', source: { type: 'base64', data: 'x' } }] } },
+    { type: 'user', uuid: 'm1', isMeta: true, message: { content: [{ type: 'text', text: `[Image: source: ${P}]` }] } },
+    { type: 'user', uuid: 'u2', message: { content: `read this\n\n${P.replace('cat.png', 'notes.pdf')}` } },
+  ]);
+  const tr = new Transcript(f, 'claude-code');
+  tr.poll();
+  assert.deepStrictEqual(tr.items.map((i) => [i.text, i.files, i.images]), [['What is this?', [P], 1], ['read this', [P.replace('cat.png', 'notes.pdf')], undefined]]);
+  const g = tmp([{ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `Describe it\n\n${P}` }] } }]);
+  const cx = new Transcript(g, 'codex');
+  cx.poll();
+  assert.deepStrictEqual([cx.items[0].text, cx.items[0].files], ['Describe it', [P]]);
+});

@@ -12,6 +12,11 @@ const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./
 const PORT = +process.env.LOOKOUT_PORT || 7330;
 const HOST = process.env.LOOKOUT_HOST || '127.0.0.1';
 const WHISPER = process.env.LOOKOUT_WHISPER || 'http://127.0.0.1:8878/v1/audio/transcriptions';
+// `hc put` lands files in <core state>/files/<terminal>/; images in the chat are served only from here.
+const HC_STATE = process.env.LOOKOUT_HC_STATE || path.join(os.homedir(), '.local/state/herdr-core');
+const HC_FILES = path.join(HC_STATE, 'default/files');
+const UPLOAD_MAX = 20 * 1024 * 1024;
+const PUT_MAX = 8 * 1024 * 1024; // terminal.put's own limit
 const STATE = process.env.LOOKOUT_STATE || path.join(os.homedir(), '.local/state/lookout');
 fs.mkdirSync(STATE, { recursive: true });
 
@@ -107,6 +112,12 @@ const STATIC = {
   '/icon.svg': ['public/icon.svg', 'image/svg+xml'],
 };
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const bodyCapped = (req, max) => new Promise((ok, no) => {
+  const b = []; let n = 0;
+  req.on('data', (d) => { n += d.length; if (n > max) { no(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); } else b.push(d); });
+  req.on('end', () => ok(Buffer.concat(b))); req.on('error', no);
+});
+const IMG_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.heic': 'image/heic', '.avif': 'image/avif' };
 const body = (req) => new Promise((ok, no) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no); });
 
 const server = http.createServer(async (req, res) => {
@@ -156,6 +167,39 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return json(res, 502, { message: e.message });
       } finally { switching.delete(t); }
+    }
+    if (url.pathname === '/api/upload' && req.method === 'POST') {
+      const t = url.searchParams.get('t');
+      const term = terminals.find((x) => x.address === t);
+      if (!term) return json(res, 404, { error: 'no such terminal' });
+      const raw = path.basename(url.searchParams.get('name') || 'file').replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
+      const name = `${Date.now().toString(36)}-${raw}`; // never overwrite an earlier attachment
+      let data;
+      try { data = await bodyCapped(req, UPLOAD_MAX); } catch (e) { return json(res, e.status || 400, { message: e.status === 413 ? 'Files are capped at 20 MB.' : e.message }); }
+      let landed;
+      if (data.length <= PUT_MAX) landed = (await hc.call('terminal.put', { terminal: t, name, data: data.toString('base64') })).path;
+      else {
+        // Past put's limit: write where put would have, since the core runs on this machine.
+        const dir = path.join(HC_FILES, t);
+        fs.mkdirSync(dir, { recursive: true });
+        landed = path.join(dir, name);
+        fs.writeFileSync(landed, data);
+      }
+      return json(res, 200, { path: landed, name: raw, bytes: data.length });
+    }
+    if (url.pathname === '/api/file') {
+      // Read-only, and only files `hc put` landed.
+      let real;
+      try { real = fs.realpathSync(url.searchParams.get('p') || ''); } catch { return json(res, 404, { error: 'not found' }); }
+      const rel = path.relative(fs.realpathSync(HC_STATE), real);
+      if (rel.startsWith('..') || path.isAbsolute(rel) || !/^[^/]+\/files\/[^/]+\/[^/]+$/.test(rel)) return json(res, 403, { error: 'not an attachment' });
+      const type = IMG_TYPES[path.extname(real).toLowerCase()];
+      res.writeHead(200, {
+        'content-type': type || 'application/octet-stream', 'cache-control': 'private, max-age=86400',
+        'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'",
+        ...(type ? {} : { 'content-disposition': `attachment; filename="${path.basename(real).replace(/"/g, '')}"` }),
+      });
+      return fs.createReadStream(real).pipe(res);
     }
     if (url.pathname === '/api/say' && req.method === 'POST') {
       const { to, text } = JSON.parse(await body(req));

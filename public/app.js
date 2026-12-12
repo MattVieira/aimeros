@@ -177,7 +177,7 @@ function upsert(i) {
   else {
     chat.byId.set(i.id, i); chat.items.push(i);
     // A transcript user message settles the optimistic bubble with the same text.
-    if (i.role === 'user') { const n = norm(i.text); const k = chat.local.findIndex((l) => norm(l.text) === n); if (k >= 0) chat.local.splice(k, 1); }
+    if (i.role === 'user') { const n = norm(i.text); const k = chat.local.findIndex((l) => norm(l.text) === n && (l.files || []).length === ((i.files || []).length || i.images || 0)); if (k >= 0) chat.local.splice(k, 1); }
   }
 }
 const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -234,7 +234,10 @@ function blocks() {
       if (last) out.push({ key: 'af:' + i.id, html: `<div class="afoot"><button data-copy="md" data-id="${esc(i.id)}">${icon('copy')}MD</button><button data-copy="txt" data-id="${esc(i.id)}">${icon('copy')}TXT</button><time>${hhmm(i.ts)}</time></div>` });
     } else if (i.role === 'user') {
       const long = i.text.length > 600 && !openSet.has('u:' + i.id);
-      out.push({ key: 'u:' + i.id, html: `<div class="u ${i.from ? 'agentmsg' : ''}">${i.from ? `<div class="from">from <b>${esc(fromLabel(i.from))}</b></div>` : ''}<div class="bubble ${long ? 'clamp' : ''}" data-expand="u:${esc(i.id)}">${linkify(i.text)}</div></div>` });
+      const files = (i.files || []).map((p) => ({ src: '/api/file?p=' + encodeURIComponent(p), name: p.split('/').pop().replace(/^[a-z0-9]+-/, ''), img: isImgName(p) }));
+      // A pasted image the TUI got without a path: no file to show, only that it was there.
+      for (let n = files.filter((f) => f.img).length; n < (i.images || 0); n++) files.push({ name: 'image', img: false });
+      out.push({ key: 'u:' + i.id + ':' + (i.files || []).length, html: `<div class="u ${i.from ? 'agentmsg' : ''}">${i.from ? `<div class="from">from <b>${esc(fromLabel(i.from))}</b></div>` : ''}${thumbs(files)}${i.text ? `<div class="bubble ${long ? 'clamp' : ''}" data-expand="u:${esc(i.id)}">${linkify(i.text)}</div>` : ''}</div>` });
     } else if (i.role === 'event') {
       if (i.kind === 'compact') {
         const k = 'ev:' + i.id;
@@ -252,9 +255,13 @@ function blocks() {
   }
   for (const l of chat.local) {
     const st = l.state === 'failed' ? `<div class="ust failed">Not delivered · <button data-retry="${l.id}">Retry</button></div>` : l.state === 'queued' ? `<div class="ust queued">${icon('chevup')}Queued · delivers after this turn</div>` : `<div class="ust">Sending…</div>`;
-    out.push({ key: 'l:' + l.id + l.state, html: `<div class="u"><div class="bubble">${linkify(l.text)}</div>${st}</div>` });
+    out.push({ key: 'l:' + l.id + l.state, html: `<div class="u">${thumbs((l.files || []).map((a) => ({ src: a.url, name: a.file.name, img: a.img })))}${l.text ? `<div class="bubble">${linkify(l.text)}</div>` : ''}${st}</div>` });
   }
   return out;
+}
+function thumbs(files) {
+  if (!files.length) return '';
+  return `<div class="thumbs">${files.map((f) => (f.img && f.src ? `<a href="${esc(f.src)}" target="_blank" class="th-img"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a>` : `<${f.src ? `a href="${esc(f.src)}" target="_blank"` : 'span'} class="th-doc">${icon('file')}<span>${esc(f.name)}</span></${f.src ? 'a' : 'span'}>`)).join('')}</div>`;
 }
 function sayHtml(s) {
   return `<div class="said"><div class="sl">Said <time>${hhmm(s.ts)}</time><button data-pin="${esc(s.id)}">${icon('pin')}${s.pinned ? 'Unpin' : 'Pin'}</button></div><div class="a">${md(s.text)}</div></div>`;
@@ -329,7 +336,7 @@ $('#msgs').addEventListener('click', async (e) => {
     if (await copy(b.closest('.cb').querySelector('code').innerText)) { b.innerHTML = icon('check') + 'Copied'; setTimeout(() => { b.innerHTML = icon('copy') + 'Copy'; }, 1200); }
   } else if (b.dataset.toggle) { openSet.has(b.dataset.toggle) ? openSet.delete(b.dataset.toggle) : openSet.add(b.dataset.toggle); renderChat(); }
   else if (b.dataset.expand) { openSet.add(b.dataset.expand); renderChat(); }
-  else if (b.dataset.retry) { const l = chat.local.find((x) => x.id === b.dataset.retry); if (l) { chat.local.splice(chat.local.indexOf(l), 1); send(l.text); } }
+  else if (b.dataset.retry) { const l = chat.local.find((x) => x.id === b.dataset.retry); if (l) { chat.local.splice(chat.local.indexOf(l), 1); send(l.text, l); } }
 });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-pin]');
@@ -375,7 +382,7 @@ const input = $('#input');
 const drafts = new Map();
 input.addEventListener('input', () => { autosize(); if (cur) drafts.set(cur.t, input.value); syncSend(); });
 function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.4) + 'px'; syncSend(); dockHeight(); }
-function syncSend() { $('#send').disabled = !input.value.trim(); }
+function syncSend() { $('#send').disabled = !input.value.trim() && !attsOf().length; }
 function dockHeight() { document.documentElement.style.setProperty('--dockh', $('#dock').offsetHeight + 'px'); }
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && fine) { e.preventDefault(); send(); } });
 $('#send').onclick = () => send();
@@ -394,17 +401,83 @@ function updateNote(t) {
   else if (t.status === 'blocked') note('Waiting on a dialog or menu.', 'warn', { label: 'Open terminal', run: () => (location.hash = `#/t/${cur.t}/term`) });
   else note(null);
 }
+// ---------- attachments ----------
+// Picked/pasted files wait in the tray; on send each is uploaded (the server `hc put`s it beside the
+// agent) and the message goes out as the text followed by the landed paths, one per line.
+const isImgName = (n) => /\.(png|jpe?g|gif|webp|heic|avif)$/i.test(n || '');
+const atts = new Map(); // terminal -> [{id, file, url, img}]
+let aid = 0;
+const attsOf = () => (cur ? atts.get(cur.t) || [] : []);
+function addFiles(files) {
+  if (!cur) return;
+  const list = attsOf();
+  for (const f of files) {
+    if (f.size > 20 * 1024 * 1024) { note(`${f.name || 'File'} is over 20 MB.`, 'bad'); continue; }
+    const img = /^image\//.test(f.type) || isImgName(f.name);
+    list.push({ id: ++aid, file: f, img, url: img ? URL.createObjectURL(f) : null });
+  }
+  atts.set(cur.t, list);
+  renderAtts();
+}
+function renderAtts() {
+  const list = attsOf();
+  const box = $('#atts');
+  box.hidden = !list.length;
+  box.innerHTML = list.map((a) => `<div class="att ${a.img ? 'img' : 'doc'}">${a.img ? `<img src="${a.url}" alt="">` : `${icon('file')}<span>${esc(a.file.name || 'file')}</span>`}<button data-unatt="${a.id}" aria-label="Remove">${icon('x')}</button></div>`).join('');
+  syncSend(); dockHeight();
+}
+$('#atts').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-unatt]');
+  if (!b) return;
+  const list = attsOf(); const k = list.findIndex((a) => a.id === +b.dataset.unatt);
+  if (k >= 0) { if (list[k].url) URL.revokeObjectURL(list[k].url); list.splice(k, 1); }
+  renderAtts();
+});
+for (const id of ['fphoto', 'fcam', 'ffile']) $('#' + id).addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
+$('#attach').onclick = (e) => {
+  e.stopPropagation();
+  const m = $('#menu');
+  if (!m.hidden) return closeMenu();
+  m.innerHTML = `<button data-pick="fphoto">${icon('image')}Photo library</button><button data-pick="fcam">${icon('camera')}Camera</button><button data-pick="ffile">${icon('file')}Files</button>`;
+  const r = $('#attach').getBoundingClientRect();
+  m.style.top = 'auto'; m.style.right = 'auto';
+  m.style.left = Math.max(8, r.left) + 'px';
+  m.style.bottom = innerHeight - r.top + 6 + 'px';
+  m.classList.add('up');
+  m.hidden = false;
+};
+// Desktop paste and the iOS paste menu both arrive as a paste event carrying files.
+input.addEventListener('paste', (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+async function upload(t, a) {
+  const r = await fetch(`/api/upload?t=${encodeURIComponent(t)}&name=${encodeURIComponent(a.file.name || (a.img ? 'image.png' : 'file'))}`, { method: 'POST', body: a.file });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.message || out.error || 'upload failed');
+  return out.path;
+}
+
 let lid = 0;
-async function send(text = input.value) {
+async function send(text = input.value, retry = null) {
   text = text.trim();
-  if (!text || !cur) return;
+  const files = retry ? retry.files : attsOf().slice();
+  if ((!text && !files.length) || !cur) return;
   const t = findT(cur.t) || {};
-  const l = { id: 'l' + ++lid, text, state: t.status === 'working' ? 'queued' : 'sending' };
+  const l = { id: 'l' + ++lid, text, files, state: t.status === 'working' ? 'queued' : 'sending' };
   chat.local.push(l);
   if (text === input.value.trim()) { input.value = ''; drafts.delete(cur.t); autosize(); }
+  if (!retry) { atts.delete(cur.t); renderAtts(); }
   renderChat(); stickBottom();
+  const tt = cur.t;
   try {
-    const r = await fetch('/api/send', { method: 'POST', body: JSON.stringify({ t: cur.t, text }) });
+    let msg = text;
+    if (files.length) {
+      const paths = [];
+      for (const a of files) paths.push(a.path || (a.path = await upload(tt, a)));
+      msg = [text, paths.join('\n')].filter(Boolean).join('\n\n');
+    }
+    const r = await fetch('/api/send', { method: 'POST', body: JSON.stringify({ t: tt, text: msg }) });
     const out = await r.json();
     if (!r.ok) throw new Error(out.message || out.error || 'send failed');
     if (out.queued) l.state = 'queued';
@@ -512,7 +585,7 @@ $('#tmic').onclick = () => (rec ? stopRec('edit') : startRec('term'));
 // ---------- ⋯ menu ----------
 let showThinking = localStorage.thinking === '1';
 document.body.classList.toggle('show-thinking', showThinking);
-function closeMenu() { $('#menu').hidden = true; }
+function closeMenu() { $('#menu').hidden = true; $('#menu').classList.remove('up'); }
 $('#more').onclick = (e) => {
   e.stopPropagation();
   const m = $('#menu');
@@ -528,7 +601,7 @@ $('#more').onclick = (e) => {
   items.push(`<button data-act="details">${icon('info')}Details</button>`);
   m.innerHTML = items.join('');
   const r = $('#more').getBoundingClientRect();
-  m.style.top = r.bottom + 4 + 'px';
+  m.style.top = r.bottom + 4 + 'px'; m.style.left = 'auto'; m.style.bottom = 'auto';
   m.style.right = Math.max(8, innerWidth - r.right) + 'px';
   m.hidden = false;
 };
@@ -536,6 +609,7 @@ document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) clos
 $('#menu').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.pick) { closeMenu(); return $('#' + b.dataset.pick).click(); }
   const a = b.dataset.act;
   if (a === 'thinking') { showThinking = !showThinking; localStorage.thinking = showThinking ? '1' : '0'; document.body.classList.toggle('show-thinking', showThinking); b.querySelector('.sw').classList.toggle('on', showThinking); renderChat(); return; }
   if (a === 'lang') { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; localStorage.lang = lang; b.querySelector('.val').textContent = lang; return; }
