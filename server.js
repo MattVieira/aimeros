@@ -6,7 +6,7 @@ const os = require('os');
 const { WebSocketServer } = require('ws');
 const pty = require('node-pty');
 const { Hc } = require('./lib/hc');
-const { resolve, agentKind, Transcript } = require('./lib/transcript');
+const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./lib/transcript');
 
 const PORT = +process.env.LOOKOUT_PORT || 7330;
 const HOST = process.env.LOOKOUT_HOST || '127.0.0.1';
@@ -62,25 +62,29 @@ function chatFor(addr) {
     if (!tr) { tr = new Transcript(map.path, map.kind); transcripts.set(map.path, tr); }
     tr.poll();
   }
-  return { map, tr };
+  const meta = tr ? chatMeta(tr.meta, map.kind, (t.foreground && t.foreground.argv) || [], claudeSettings()) : null;
+  return { map, tr, meta };
 }
 // Push new transcript items to sockets watching a terminal's chat.
 setInterval(() => {
   const watched = new Set([...clients].map((c) => c.watch).filter(Boolean));
   for (const addr of watched) {
-    const { map, tr } = chatFor(addr);
+    const { map, tr, meta } = chatFor(addr);
     if (!map) continue;
+    const metaJson = JSON.stringify(meta);
     for (const c of clients) {
       if (c.watch !== addr) continue;
       if (c.mapPath !== (map.path || null)) {
         c.mapPath = map.path || null;
         c.rev = tr ? tr.rev : 0;
-        c.send(JSON.stringify({ type: 'chat', t: addr, map, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === addr) }));
+        c.metaJson = metaJson;
+        c.send(JSON.stringify({ type: 'chat', t: addr, map, meta, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === addr) }));
       } else if (tr && tr.rev > c.rev) {
         const items = tr.items.filter((i) => i.rev > c.rev);
         c.rev = tr.rev;
         c.send(JSON.stringify({ type: 'items', t: addr, items }));
       }
+      if (c.metaJson !== metaJson) { c.metaJson = metaJson; c.send(JSON.stringify({ type: 'meta', t: addr, meta })); }
     }
   }
 }, 700);
@@ -94,6 +98,11 @@ const STATIC = {
   '/xterm.js': ['node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript'],
   '/xterm.css': ['node_modules/@xterm/xterm/css/xterm.css', 'text/css'],
   '/addon-fit.js': ['node_modules/@xterm/addon-fit/lib/addon-fit.js', 'text/javascript'],
+  '/marked.js': ['node_modules/marked/lib/marked.umd.js', 'text/javascript'],
+  '/purify.js': ['node_modules/dompurify/dist/purify.min.js', 'text/javascript'],
+  '/inter.woff2': ['node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'font/woff2'],
+  '/inter-ext.woff2': ['node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2', 'font/woff2'],
+  '/icon.svg': ['public/icon.svg', 'image/svg+xml'],
 };
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const body = (req) => new Promise((ok, no) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no); });
@@ -108,19 +117,19 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/terminals') return json(res, 200, terminals.map(view));
     if (url.pathname === '/api/chat') {
-      const { map, tr, error } = chatFor(url.searchParams.get('t'));
+      const { map, tr, meta, error } = chatFor(url.searchParams.get('t'));
       if (error) return json(res, 404, { error });
-      return json(res, 200, { map, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === url.searchParams.get('t')) });
+      return json(res, 200, { map, meta, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === url.searchParams.get('t')) });
     }
     if (url.pathname === '/api/send' && req.method === 'POST') {
-      const { t, text, force } = JSON.parse(await body(req));
+      const { t, text } = JSON.parse(await body(req));
       const term = await hc.call('terminal.get', { terminal: t });
       const st = term.status && term.status.state;
       if (term.state !== 'live') return json(res, 409, { reason: 'finished', message: 'This terminal has finished.' });
       if (st === 'blocked') return json(res, 409, { reason: 'blocked', message: 'It is showing a dialog or menu. Answer it in terminal mode.' });
-      if (st === 'working' && !force) return json(res, 409, { reason: 'working', message: 'It is mid-turn. Send anyway to queue it.' });
+      // Mid-turn sends are fine: the agent queues typed input until its turn ends.
       const r = await hc.call('terminal.send', { terminal: t, text });
-      return json(res, 200, r);
+      return json(res, 200, { ...r, queued: st === 'working' });
     }
     if (url.pathname === '/api/say' && req.method === 'POST') {
       const { to, text } = JSON.parse(await body(req));

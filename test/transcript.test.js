@@ -78,8 +78,9 @@ test('usage → context %: latest assistant usage against the model window', () 
   const tr = new Transcript(f, 'claude-code');
   tr.poll();
   assert.strictEqual(tr.meta.tokens, 45400);
-  assert.deepStrictEqual(chatMeta(tr.meta, 'claude-code', ['claude', '--effort', 'medium']), { model: 'Opus 5.5', effort: 'Medium', tokens: 45400, window: 200000, pct: 22.7, title: null });
-  assert.strictEqual(chatMeta(tr.meta, 'claude-code', ['claude', '--model', 'claude-opus-5-5[1m]']).pct, 4.5);
+  assert.deepStrictEqual(chatMeta(tr.meta, 'claude-code', ['claude', '--effort', 'medium']), { model: 'Opus 5.5', effort: 'Medium', tokens: 45400, window: 1000000, pct: 4.5, title: null });
+  assert.strictEqual(chatMeta({ model: 'claude-sonnet-4-5', tokens: 45400 }, 'claude-code', []).pct, 22.7);
+  assert.strictEqual(chatMeta({ model: 'claude-sonnet-4-5', tokens: 45400 }, 'claude-code', ['claude', '--model', 'claude-sonnet-4-5[1m]']).pct, 4.5);
   // codex reports its own window
   const g = tmp([
     { type: 'turn_context', payload: { model: 'gpt-6-astra', effort: 'medium' } },
