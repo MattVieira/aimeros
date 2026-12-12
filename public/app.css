@@ -237,6 +237,8 @@ body.show-thinking .th, body.show-thinking .meta { display: block; }
 #chip .eff { color: var(--fg-3); font-weight: 500; }
 #chip .eff::before { content: "·"; margin: 0 6px 0 0; color: var(--fg-3); }
 #chip svg { width: 14px; height: 14px; color: var(--claude); }
+#chip.codex svg { color: var(--codex); }
+.aicon.codex svg, #chip.codex svg { stroke-width: 1.4; }
 #ring svg { width: 22px; height: 22px; }
 #ring .track { stroke: var(--surface-3); stroke-width: 3; }
 #ring .val { stroke: var(--fg-2); stroke-width: 3; stroke-dasharray: 50.27; stroke-dashoffset: 50.27; transition: stroke-dashoffset .5s var(--ease), stroke .3s; }

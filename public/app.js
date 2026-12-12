@@ -47,7 +47,7 @@ const label = (t) => t.name || (t.title && !/^\S+@\S+:/.test(t.title) ? t.title 
 const stateOf = (t) => (t.state !== 'live' ? 'finished' : t.status || 'idle');
 function agentIcon(t, dot) {
   const k = t ? t.agent : '';
-  const ic = k === 'claude-code' ? 'agent' : k === 'codex' ? 'tool' : 'prompt';
+  const ic = k === 'claude-code' ? 'agent' : k === 'codex' ? 'codex' : 'prompt';
   return `<span class="aicon ${esc(k)}">${icon(ic)}${dot ? `<span class="sd ${stateOf(t)}"></span>` : ''}</span>`;
 }
 function ago(ms) {
@@ -356,7 +356,8 @@ function renderMeta() {
   $('#chip').hidden = !(m && m.model);
   $('#ring').hidden = !(m && m.pct != null);
   if (!m) return;
-  $('#chip').innerHTML = `${icon('agent')}<span>${esc(m.model || '')}</span>${m.effort ? `<span class="eff">${esc(m.effort)}</span>` : ''}`;
+  $('#chip').className = m.kind || '';
+  $('#chip').innerHTML = `${icon(m.kind === 'codex' ? 'codex' : 'agent')}<span>${esc(m.model || '')}</span>${m.effort ? `<span class="eff">${esc(m.effort)}</span>` : ''}`;
   if (m.pct != null) {
     $('#ringval').style.strokeDashoffset = 50.27 * (1 - Math.min(m.pct, 100) / 100);
     $('#ring').className = `ib sm ${m.pct >= 90 ? 'hi' : m.pct >= 70 ? 'mid' : ''}`;

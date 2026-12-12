@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { Transcript, unwrapHc, chatMeta } = require('../lib/transcript');
+const { Transcript, unwrapHc, chatMeta, pickCodexRollout, codexContextPct } = require('../lib/transcript');
 
 const tmp = (lines) => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lookout-')), 't.jsonl');
@@ -78,7 +78,7 @@ test('usage → context %: latest assistant usage against the model window', () 
   const tr = new Transcript(f, 'claude-code');
   tr.poll();
   assert.strictEqual(tr.meta.tokens, 45400);
-  assert.deepStrictEqual(chatMeta(tr.meta, 'claude-code', ['claude', '--effort', 'medium']), { model: 'Opus 5.5', effort: 'Medium', tokens: 45400, window: 1000000, pct: 4.5, title: null });
+  assert.deepStrictEqual(chatMeta(tr.meta, 'claude-code', ['claude', '--effort', 'medium']), { model: 'Opus 5.5', kind: 'claude-code', effort: 'Medium', tokens: 45400, window: 1000000, pct: 4.5, title: null });
   assert.strictEqual(chatMeta({ model: 'claude-sonnet-4-5', tokens: 45400 }, 'claude-code', []).pct, 22.7);
   assert.strictEqual(chatMeta({ model: 'claude-sonnet-4-5', tokens: 45400 }, 'claude-code', ['claude', '--model', 'claude-sonnet-4-5[1m]']).pct, 4.5);
   // codex reports its own window
@@ -88,5 +88,71 @@ test('usage → context %: latest assistant usage against the model window', () 
   ]);
   const cx = new Transcript(g, 'codex');
   cx.poll();
-  assert.deepStrictEqual(chatMeta(cx.meta, 'codex'), { model: 'gpt-6-astra', effort: 'Medium', tokens: 129200, window: 258400, pct: 50, title: null });
+  assert.deepStrictEqual(chatMeta(cx.meta, 'codex'), { model: 'gpt-6-astra', kind: 'codex', effort: 'Medium', tokens: 129200, window: 258400, pct: 47.6, title: null });
+});
+
+test('codex: the main thread rollout wins over the auto-review (guardian) sub-session', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lookout-'));
+  const w = (name, meta, mtime) => {
+    const f = path.join(dir, name);
+    fs.writeFileSync(f, JSON.stringify({ type: 'session_meta', payload: { base_instructions: { text: 'x'.repeat(100000) }, ...meta } }) + '\n');
+    fs.utimesSync(f, mtime, mtime);
+    return f;
+  };
+  const main = w('rollout-a.jsonl', { id: 'A', cwd: '/w', originator: 'codex-tui', source: 'vscode', thread_source: 'user' }, 1000);
+  // The guardian's rollout is opened later and written last; codex lists it first among its fds.
+  const guard = w('rollout-b.jsonl', { id: 'B', parent_thread_id: 'A', cwd: '/w', originator: 'codex-tui', source: { subagent: { other: 'guardian' } }, thread_source: 'guardian_review' }, 2000);
+  const other = w('rollout-c.jsonl', { id: 'C', cwd: '/elsewhere', source: 'cli' }, 3000);
+  assert.strictEqual(pickCodexRollout([guard, main], '/w'), main);
+  assert.strictEqual(pickCodexRollout([guard, other, main], '/w'), main);
+  assert.strictEqual(pickCodexRollout([guard], '/w'), null);
+  assert.strictEqual(pickCodexRollout([guard, other], '/w', true), null);
+});
+
+test('codex: model and effort follow the latest turn_context; a change becomes a notice', () => {
+  const f = tmp([
+    { type: 'turn_context', ordinal: 1, payload: { model: 'gpt-6-astra', effort: 'medium' } },
+    { type: 'event_msg', payload: { type: 'raw_response_completed', guardian: { model: 'codex-auto-review' } } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'hi' }] } },
+    { type: 'turn_context', ordinal: 5, payload: { model: 'gpt-6.3-astra', effort: 'medium' } },
+    { type: 'turn_context', ordinal: 9, payload: { model: 'gpt-6.3-astra', effort: 'high' } },
+  ]);
+  // `/model` confirmed mid-session: thread_settings_applied comes before the next turn_context.
+  const g = tmp([
+    { type: 'session_meta', payload: { id: 'T1' } },
+    { type: 'turn_context', ordinal: 1, payload: { model: 'gpt-6.3-astra', effort: 'medium' } },
+    { type: 'event_msg', ordinal: 2, payload: { type: 'thread_settings_applied', thread_id: 'G9', thread_settings: { model: 'codex-auto-review', reasoning_effort: 'low' } } },
+    { type: 'event_msg', ordinal: 3, payload: { type: 'thread_settings_applied', thread_id: 'T1', thread_settings: { model: 'gpt-6-astra', reasoning_effort: 'high' } } },
+  ]);
+  const gx = new Transcript(g, 'codex');
+  gx.poll();
+  assert.deepStrictEqual([gx.meta.model, gx.meta.effort], ['gpt-6-astra', 'high']);
+  const tr = new Transcript(f, 'codex');
+  tr.poll();
+  assert.deepStrictEqual([tr.meta.model, tr.meta.effort], ['gpt-6.3-astra', 'high']);
+  assert.deepStrictEqual(tr.items.filter((i) => i.role === 'event').map((i) => i.text), ['Model changed to gpt-6.3-astra medium', 'Model changed to gpt-6.3-astra high']);
+});
+
+test('codex: context % uses the latest request, not the cumulative total, minus codex baseline', () => {
+  const f = tmp([
+    { type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { total_tokens: 85631 }, last_token_usage: { input_tokens: 26290, output_tokens: 16, total_tokens: 26306 }, model_context_window: 258400 } } },
+  ]);
+  const tr = new Transcript(f, 'codex');
+  tr.poll();
+  const m = chatMeta(tr.meta, 'codex');
+  // codex's footer read "Context 6% used" for this exact token_count.
+  assert.strictEqual(Math.round(m.pct), 6);
+  assert.strictEqual(codexContextPct(12000, 258400), 0);
+});
+
+test('codex: injected context is stripped from user bubbles; exec shows the shell command', () => {
+  const f = tmp([
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '# AGENTS.md instructions for /w\n<INSTRUCTIONS>x</INSTRUCTIONS>' }, { type: 'input_text', text: '<environment_context>\n<cwd>/w</cwd>\n</environment_context>' }] } },
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '<environment_context><cwd>/w</cwd></environment_context>\nship it' }] } },
+    { type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'c1', input: "text(await tools.exec_command({cmd:'git status --short',max_output_tokens:1000}));" } },
+  ]);
+  const tr = new Transcript(f, 'codex');
+  tr.poll();
+  assert.deepStrictEqual(tr.items.map((i) => [i.role, i.text || i.summary]).slice(1), [['user', 'ship it'], ['tool', 'git status --short']]);
+  assert.strictEqual(tr.items[0].role, 'meta');
 });
