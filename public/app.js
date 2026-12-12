@@ -543,7 +543,7 @@ $('#menu').addEventListener('click', (e) => {
   if (a === 'details') details();
   if (a === 'select') selectText();
 });
-function sheet(title, html) { $('#sheetttl').textContent = title; $('#sheetbody').innerHTML = html; $('#sheet').hidden = false; }
+function sheet(title, html) { msel = null; $('#sheetttl').textContent = title; $('#sheetbody').innerHTML = html; $('#sheet').hidden = false; }
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) $('#sheet').hidden = true; });
 function details() {
   const t = findT(cur.t) || {};
@@ -554,6 +554,48 @@ function details() {
     ${row('Transcript', mp.path ? (mp.exact ? '' : '⚠ guessed · ') + home(mp.path) : mp.how, mp.exact === false ? 'warn' : '')}${row('Mapping', mp.path ? mp.how : '')}
     ${row('Model', m.model && `${m.model}${m.effort ? ' · ' + m.effort : ''}`)}${row('Context', m.pct != null && `${m.pct}% · ${kfmt(m.tokens)} / ${kfmt(m.window)}`)}</dl>`);
 }
+
+// ---------- model switch ----------
+// The chip opens a sheet; the switch is typed into the agent's TUI by the server, and the chip
+// changes only when the transcript says the model changed.
+const EFF = { xhigh: 'Extra high' };
+const effName = (e) => EFF[e] || e[0].toUpperCase() + e.slice(1);
+let msel = null;
+async function modelSheet() {
+  if (!cur || !isAgent(findT(cur.t))) return;
+  sheet('Model', '<div class="mlist muted">Loading…</div>');
+  const r = await fetch('/api/models?t=' + encodeURIComponent(cur.t)).then((x) => x.json()).catch(() => null);
+  if (!r || !r.models) return sheet('Model', '<div class="muted">Could not load models.</div>');
+  const c = r.current || {};
+  const curId = r.models.find((m) => m.id === c.model || m.label === c.model)?.id;
+  msel = { t: cur.t, kind: r.kind, models: r.models, model: curId || r.models[0].id, effort: (c.effort || '').toLowerCase(), curId, curEff: (c.effort || '').toLowerCase() };
+  drawModelSheet();
+}
+function drawModelSheet(status = '') {
+  const m = msel.models.find((x) => x.id === msel.model);
+  if (!m.efforts.includes(msel.effort)) msel.effort = m.def && m.efforts.includes(m.def) ? m.def : m.efforts.includes('medium') ? 'medium' : m.efforts[0];
+  const same = msel.model === msel.curId && msel.effort === msel.curEff;
+  $('#sheetbody').innerHTML = `<div class="mlist">${msel.models.map((x) => `<button data-model="${esc(x.id)}" class="${x.id === msel.model ? 'on' : ''}">${icon(msel.kind === 'codex' ? 'codex' : 'agent')}<span>${esc(x.label)}</span>${x.id === msel.curId ? '<small>current</small>' : ''}${x.id === msel.model ? icon('check', 'ck') : ''}</button>`).join('')}</div>
+    <div class="msec">Effort</div><div class="effs">${m.efforts.map((e) => `<button data-eff="${esc(e)}" class="${e === msel.effort ? 'on' : ''}">${esc(effName(e))}</button>`).join('')}</div>
+    <div class="mfoot"><span class="mstat">${status}</span><button id="mgo" class="primary" ${same || msel.busy ? 'disabled' : ''}>${msel.busy ? 'Switching…' : 'Switch'}</button></div>`;
+  $('#sheetttl').textContent = msel.kind === 'codex' ? 'Codex model' : 'Claude model';
+}
+$('#sheetbody').addEventListener('click', async (e) => {
+  if (!msel) return;
+  const bm = e.target.closest('[data-model]'), be = e.target.closest('[data-eff]');
+  if (msel.busy) return;
+  if (bm) { msel.model = bm.dataset.model; return drawModelSheet(); }
+  if (be) { msel.effort = be.dataset.eff; return drawModelSheet(); }
+  if (e.target.closest('#mgo')) {
+    msel.busy = true; drawModelSheet('Typing into the terminal…');
+    const r = await fetch('/api/model', { method: 'POST', body: JSON.stringify({ t: msel.t, model: msel.model === msel.curId ? null : msel.model, effort: msel.effort }) }).catch(() => null);
+    const out = r && (await r.json().catch(() => ({})));
+    msel.busy = false;
+    if (r && r.ok) $('#sheet').hidden = true;
+    else drawModelSheet(`<span class="err">${esc((out && out.message) || 'Switch failed')}</span>`);
+  }
+});
+$('#chip').addEventListener('click', (e) => { e.stopPropagation(); modelSheet(); });
 
 // ---------- terminal ----------
 let term = null, fit = null, pws = null, termT = null, ro = null;

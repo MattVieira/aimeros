@@ -6,6 +6,7 @@ const os = require('os');
 const { WebSocketServer } = require('ws');
 const pty = require('node-pty');
 const { Hc } = require('./lib/hc');
+const models = require('./lib/models');
 const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./lib/transcript');
 
 const PORT = +process.env.LOOKOUT_PORT || 7330;
@@ -52,6 +53,7 @@ const clients = new Set();
 function broadcast(msg) { const s = JSON.stringify(msg); for (const c of clients) if (c.readyState === 1) c.send(s); }
 
 const transcripts = new Map(); // path -> Transcript
+const switching = new Set();
 function chatFor(addr) {
   const t = terminals.find((x) => x.address === addr || x.name === addr);
   if (!t) return { error: 'no such terminal' };
@@ -130,6 +132,30 @@ const server = http.createServer(async (req, res) => {
       // Mid-turn sends are fine: the agent queues typed input until its turn ends.
       const r = await hc.call('terminal.send', { terminal: t, text });
       return json(res, 200, { ...r, queued: st === 'working' });
+    }
+    if (url.pathname === '/api/models') {
+      const t = terminals.find((x) => x.address === url.searchParams.get('t'));
+      if (!t) return json(res, 404, { error: 'no such terminal' });
+      const kind = agentKind(t);
+      const c = chatFor(t.address);
+      return json(res, 200, { kind, models: models.list(kind), current: c.tr ? { model: c.tr.meta.model, effort: c.tr.meta.effort } : null, meta: c.meta });
+    }
+    if (url.pathname === '/api/model' && req.method === 'POST') {
+      const { t, model, effort } = JSON.parse(await body(req));
+      const term = await hc.call('terminal.get', { terminal: t });
+      const st = term.status && term.status.state;
+      if (term.state !== 'live') return json(res, 409, { message: 'This terminal has finished.' });
+      if (st === 'working' || st === 'blocked') return json(res, 409, { message: st === 'working' ? 'It is mid-turn. Switch when it is done.' : 'It is showing a dialog. Answer it first.' });
+      if (switching.has(t)) return json(res, 409, { message: 'Already switching.' });
+      switching.add(t);
+      try {
+        const kind = agentKind(term);
+        const r = kind === 'codex' ? await models.switchCodex(hc, t, model, effort) : kind === 'claude-code' ? await models.switchClaude(hc, t, model, effort) : null;
+        if (!r) return json(res, 400, { message: 'Not an agent terminal.' });
+        return json(res, 200, r);
+      } catch (e) {
+        return json(res, 502, { message: e.message });
+      } finally { switching.delete(t); }
     }
     if (url.pathname === '/api/say' && req.method === 'POST') {
       const { to, text } = JSON.parse(await body(req));

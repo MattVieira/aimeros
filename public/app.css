@@ -328,3 +328,22 @@ body.show-thinking .th, body.show-thinking .meta { display: block; }
   #scroller::-webkit-scrollbar-thumb, #list::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 10px; border: 3px solid var(--bg); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* model sheet */
+#chip { cursor: pointer; }
+#sheetbody .mlist { display: flex; flex-direction: column; gap: 2px; }
+#sheetbody .mlist button { display: flex; align-items: center; gap: 10px; padding: 11px 10px; border-radius: 12px; text-align: left; color: var(--fg); font-size: 15px; }
+#sheetbody .mlist button svg { width: 18px; height: 18px; color: var(--fg-2); }
+#sheetbody .mlist button.on { background: var(--surface-2); }
+#sheetbody .mlist button small { color: var(--fg-3); font-size: 12px; }
+#sheetbody .mlist button .ck { margin-left: auto; color: var(--acc); }
+#sheetbody .msec { margin: 14px 4px 8px; color: var(--fg-3); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+#sheetbody .effs { display: flex; flex-wrap: wrap; gap: 8px; }
+#sheetbody .effs button { padding: 8px 14px; border-radius: 99px; background: var(--surface-2); color: var(--fg-2); font-size: 14px; }
+#sheetbody .effs button.on { background: var(--acc); color: #fff; }
+#sheetbody .mfoot { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+#sheetbody .mstat { flex: 1; color: var(--fg-3); font-size: 13px; }
+#sheetbody .mstat .err { color: var(--bad); }
+#sheetbody .primary { padding: 10px 20px; border-radius: 99px; background: var(--acc); color: #fff; font-weight: 600; }
+#sheetbody .primary:disabled { opacity: .4; }
+#sheetbody .muted { color: var(--fg-3); }

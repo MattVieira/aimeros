@@ -156,3 +156,22 @@ test('codex: injected context is stripped from user bubbles; exec shows the shel
   assert.deepStrictEqual(tr.items.map((i) => [i.role, i.text || i.summary]).slice(1), [['user', 'ship it'], ['tool', 'git status --short']]);
   assert.strictEqual(tr.items[0].role, 'meta');
 });
+
+test('claude: /model and /effort confirmations update the chip before the next reply', () => {
+  const f = tmp([
+    { type: 'assistant', uuid: 'a1', message: { model: 'claude-fable-5-2', usage: { input_tokens: 300000 }, content: [] } },
+    { type: 'user', uuid: 'u1', message: { content: '<local-command-stdout>Set model to `Opus 5.5` and saved as your default for new sessions</local-command-stdout>' } },
+    { type: 'user', uuid: 'u2', message: { content: '<local-command-stdout>Set effort level to low (saved as your default for new sessions): Quick</local-command-stdout>' } },
+  ]);
+  const tr = new Transcript(f, 'claude-code');
+  tr.poll();
+  const m = chatMeta(tr.meta, 'claude-code', ['claude', '--effort', 'high']);
+  assert.deepStrictEqual([m.model, m.effort, m.window], ['Opus 5.5', 'Low', 1000000]);
+  assert.deepStrictEqual(tr.items.filter((i) => i.role === 'event').map((i) => i.text), ['Model changed to Opus 5.5', 'Effort set to low']);
+});
+
+test('codex picker rows: number, label without (current), selection marker', () => {
+  const { pickerRows } = require('../lib/models');
+  const rows = pickerRows('  Select Model and Effort\n\n› 1. GPT-6.3-Astra (current)  Our most capable\n  2. GPT-6.1 Terra            Efficient\n');
+  assert.deepStrictEqual(rows, [{ n: 1, label: 'GPT-6.3-Astra', sel: true }, { n: 2, label: 'GPT-6.1 Terra', sel: false }]);
+});
