@@ -1,0 +1,200 @@
+// lookout: a web window onto herdr-core terminals.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { WebSocketServer } = require('ws');
+const pty = require('node-pty');
+const { Hc } = require('./lib/hc');
+const { resolve, agentKind, Transcript } = require('./lib/transcript');
+
+const PORT = +process.env.LOOKOUT_PORT || 7330;
+const HOST = process.env.LOOKOUT_HOST || '127.0.0.1';
+const WHISPER = process.env.LOOKOUT_WHISPER || 'http://127.0.0.1:8878/v1/audio/transcriptions';
+const STATE = process.env.LOOKOUT_STATE || path.join(os.homedir(), '.local/state/lookout');
+fs.mkdirSync(STATE, { recursive: true });
+
+// ---- terminals, kept fresh from hc events ----
+let terminals = [];
+const hc = new Hc();
+const events = new Hc({ onNotify: () => refreshSoon() });
+events.onRestart = () => setTimeout(subscribe, 1500);
+function subscribe() { events.call('events.subscribe', {}).catch(() => {}); }
+subscribe();
+let refreshTimer;
+function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 250); }
+function view(t) {
+  return {
+    address: t.address, name: t.name, where: (t.labels && t.labels.where) || null,
+    cwd: (t.foreground && t.foreground.cwd) || t.cwd, agent: agentKind(t),
+    fg: t.foreground && (path.basename((t.foreground.argv || [])[0] || '') || t.foreground.name), title: t.title || null,
+    state: t.state, status: (t.status && t.status.state) || null, status_ms: t.status_ms || null,
+    cols: t.cols, rows: t.rows, says: says.filter((s) => s.to === t.address).length,
+  };
+}
+async function refresh() {
+  try {
+    terminals = (await hc.call('terminal.list', {})).terminals;
+    broadcast({ type: 'terminals', terminals: terminals.map(view) });
+  } catch (e) { console.error('refresh', e.message); }
+}
+refresh();
+setInterval(refresh, 15000);
+
+// ---- "lookout say" messages ----
+const SAY_FILE = path.join(STATE, 'say.jsonl');
+let says = [];
+try { says = fs.readFileSync(SAY_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch {}
+function saveSays() { fs.writeFileSync(SAY_FILE, says.map((s) => JSON.stringify(s)).join('\n') + '\n'); }
+
+// ---- websockets: one for list/chat pushes, one per pty ----
+const clients = new Set();
+function broadcast(msg) { const s = JSON.stringify(msg); for (const c of clients) if (c.readyState === 1) c.send(s); }
+
+const transcripts = new Map(); // path -> Transcript
+function chatFor(addr) {
+  const t = terminals.find((x) => x.address === addr || x.name === addr);
+  if (!t) return { error: 'no such terminal' };
+  const map = resolve(t);
+  let tr = null;
+  if (map.path) {
+    tr = transcripts.get(map.path);
+    if (!tr) { tr = new Transcript(map.path, map.kind); transcripts.set(map.path, tr); }
+    tr.poll();
+  }
+  return { map, tr };
+}
+// Push new transcript items to sockets watching a terminal's chat.
+setInterval(() => {
+  const watched = new Set([...clients].map((c) => c.watch).filter(Boolean));
+  for (const addr of watched) {
+    const { map, tr } = chatFor(addr);
+    if (!map) continue;
+    for (const c of clients) {
+      if (c.watch !== addr) continue;
+      if (c.mapPath !== (map.path || null)) {
+        c.mapPath = map.path || null;
+        c.rev = tr ? tr.rev : 0;
+        c.send(JSON.stringify({ type: 'chat', t: addr, map, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === addr) }));
+      } else if (tr && tr.rev > c.rev) {
+        const items = tr.items.filter((i) => i.rev > c.rev);
+        c.rev = tr.rev;
+        c.send(JSON.stringify({ type: 'items', t: addr, items }));
+      }
+    }
+  }
+}, 700);
+
+// ---- http ----
+const STATIC = {
+  '/': ['public/index.html', 'text/html'],
+  '/app.js': ['public/app.js', 'text/javascript'],
+  '/app.css': ['public/app.css', 'text/css'],
+  '/manifest.json': ['public/manifest.json', 'application/json'],
+  '/xterm.js': ['node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript'],
+  '/xterm.css': ['node_modules/@xterm/xterm/css/xterm.css', 'text/css'],
+  '/addon-fit.js': ['node_modules/@xterm/addon-fit/lib/addon-fit.js', 'text/javascript'],
+};
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const body = (req) => new Promise((ok, no) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => ok(Buffer.concat(b))); req.on('error', no); });
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (STATIC[url.pathname] && req.method === 'GET') {
+      const [f, type] = STATIC[url.pathname];
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
+      return fs.createReadStream(path.join(__dirname, f)).pipe(res);
+    }
+    if (url.pathname === '/api/terminals') return json(res, 200, terminals.map(view));
+    if (url.pathname === '/api/chat') {
+      const { map, tr, error } = chatFor(url.searchParams.get('t'));
+      if (error) return json(res, 404, { error });
+      return json(res, 200, { map, items: tr ? tr.items.slice(-400) : [], says: says.filter((s) => s.to === url.searchParams.get('t')) });
+    }
+    if (url.pathname === '/api/send' && req.method === 'POST') {
+      const { t, text, force } = JSON.parse(await body(req));
+      const term = await hc.call('terminal.get', { terminal: t });
+      const st = term.status && term.status.state;
+      if (term.state !== 'live') return json(res, 409, { reason: 'finished', message: 'This terminal has finished.' });
+      if (st === 'blocked') return json(res, 409, { reason: 'blocked', message: 'It is showing a dialog or menu. Answer it in terminal mode.' });
+      if (st === 'working' && !force) return json(res, 409, { reason: 'working', message: 'It is mid-turn. Send anyway to queue it.' });
+      const r = await hc.call('terminal.send', { terminal: t, text });
+      return json(res, 200, r);
+    }
+    if (url.pathname === '/api/say' && req.method === 'POST') {
+      const { to, text } = JSON.parse(await body(req));
+      if (!to || !text) return json(res, 400, { error: 'need to and text' });
+      const s = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), to, text, ts: new Date().toISOString(), pinned: false };
+      says.push(s);
+      saveSays();
+      broadcast({ type: 'say', say: s });
+      refreshSoon();
+      return json(res, 200, s);
+    }
+    if (url.pathname === '/api/pin' && req.method === 'POST') {
+      const { id, pinned } = JSON.parse(await body(req));
+      const s = says.find((x) => x.id === id);
+      if (!s) return json(res, 404, { error: 'no such message' });
+      s.pinned = !!pinned;
+      saveSays();
+      broadcast({ type: 'say', say: s });
+      return json(res, 200, s);
+    }
+    if (url.pathname === '/api/transcribe' && req.method === 'POST') {
+      const audio = await body(req);
+      const type = (req.headers['content-type'] || 'audio/webm').split(';')[0];
+      const ext = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[type] || 'webm';
+      const fd = new FormData();
+      fd.append('file', new Blob([audio], { type }), `voice.${ext}`);
+      const lang = url.searchParams.get('lang');
+      if (lang) fd.append('language', lang);
+      else { fd.append('languages[]', 'pt'); fd.append('languages[]', 'en'); }
+      const r = await fetch(WHISPER, { method: 'POST', body: fd });
+      const out = await r.json();
+      return json(res, r.ok ? 200 : 502, r.ok ? { text: (out.text || '').trim(), language: out.language } : out);
+    }
+    json(res, 404, { error: 'not found' });
+  } catch (e) {
+    console.error(req.url, e);
+    json(res, 500, { error: e.message, kind: e.data && e.data.kind });
+  }
+});
+
+const wss = new WebSocketServer({ noServer: true });
+server.on('upgrade', (req, sock, head) => {
+  const url = new URL(req.url, 'http://x');
+  wss.handleUpgrade(req, sock, head, (ws) => (url.pathname === '/pty' ? ptySocket(ws, url) : liveSocket(ws)));
+});
+
+function liveSocket(ws) {
+  clients.add(ws);
+  ws.send(JSON.stringify({ type: 'terminals', terminals: terminals.map(view) }));
+  ws.on('message', (m) => {
+    try {
+      const msg = JSON.parse(m);
+      if (msg.type === 'watch') { ws.watch = msg.t || null; ws.mapPath = undefined; }
+    } catch {}
+  });
+  ws.on('close', () => clients.delete(ws));
+}
+
+// Terminal mode: `hc attach` in a pty, bridged to xterm.js.
+function ptySocket(ws, url) {
+  const t = url.searchParams.get('t');
+  const cols = +url.searchParams.get('cols') || 80;
+  const rows = +url.searchParams.get('rows') || 24;
+  const args = ['attach', '--history', '200', t];
+  if (url.searchParams.get('observe')) args.splice(1, 0, '--observe');
+  const p = pty.spawn('hc', args, { name: 'xterm-256color', cols, rows, cwd: os.homedir(), env: { ...process.env, TERM: 'xterm-256color' } });
+  p.onData((d) => ws.readyState === 1 && ws.send(d));
+  p.onExit(() => ws.readyState === 1 && ws.close());
+  ws.on('message', (m) => {
+    const msg = JSON.parse(m);
+    if (msg.type === 'in') p.write(msg.data);
+    else if (msg.type === 'resize' && msg.cols > 0 && msg.rows > 0) p.resize(msg.cols, msg.rows);
+  });
+  ws.on('close', () => { try { p.kill('SIGHUP'); } catch {} });
+}
+
+server.listen(PORT, HOST, () => console.log(`lookout on http://${HOST}:${PORT}`));

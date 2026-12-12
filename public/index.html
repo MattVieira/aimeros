@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="/manifest.json">
+<title>lookout</title>
+<link rel="stylesheet" href="/xterm.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <aside id="list">
+    <header class="bar"><b>lookout</b><span id="conn" class="conn"></span></header>
+    <div id="groups"></div>
+  </aside>
+  <section id="pane">
+    <header class="bar">
+      <a href="#/" class="back" aria-label="back">‹</a>
+      <div class="ttl"><div id="ptitle"></div><div id="psub" class="sub"></div></div>
+      <nav id="modes"><a id="m-chat">Chat</a><a id="m-term">Terminal</a></nav>
+    </header>
+    <div id="chat" class="mode">
+      <div id="pins"></div>
+      <div id="mapinfo"></div>
+      <div id="msgs"></div>
+      <div id="composer">
+        <div id="banner" hidden></div>
+        <div id="rec" hidden>
+          <span class="dot"></span><span id="rectime">0:00</span>
+          <button id="rec-cancel" class="ghost">Cancel</button>
+          <button id="rec-text">Text ✓</button>
+          <button id="rec-send" class="primary">Send ➤</button>
+        </div>
+        <div id="row">
+          <textarea id="input" rows="1" placeholder="Message…"></textarea>
+          <button id="lang" class="ghost small" title="voice language">auto</button>
+          <button id="mic" aria-label="record">🎤</button>
+          <button id="send" class="primary" aria-label="send">➤</button>
+        </div>
+      </div>
+    </div>
+    <div id="term" class="mode">
+      <div id="xterm"></div>
+      <div id="keys">
+        <button data-k="esc">esc</button><button data-k="ctrlc">^C</button><button data-k="tab">tab</button>
+        <button data-k="left">←</button><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="right">→</button>
+        <button data-k="enter">⏎</button><button data-k="kbd">⌨</button>
+      </div>
+    </div>
+    <div id="empty" class="mode">Pick a terminal.</div>
+  </section>
+</div>
+<script src="/xterm.js"></script>
+<script src="/addon-fit.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+// lookout say "<text>" [--to <terminal>]: post a deliberate message into a terminal's chat view.
+const args = process.argv.slice(2);
+const usage = () => { console.error('usage: lookout say "<text>" [--to <terminal>]'); process.exit(2); };
+if (args[0] !== 'say') usage();
+let to = process.env.HC_TERMINAL_ID || process.env.HC_TERMINAL;
+const words = [];
+for (let i = 1; i < args.length; i++) {
+  if (args[i] === '--to') to = args[++i];
+  else words.push(args[i]);
+}
+const text = words.join(' ').trim();
+if (!text) usage();
+if (!to) { console.error('lookout: no terminal: run inside hc ($HC_TERMINAL_ID) or pass --to'); process.exit(2); }
+const base = process.env.LOOKOUT_URL || 'http://127.0.0.1:7330';
+fetch(base + '/api/say', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, text }) })
+  .then(async (r) => { if (!r.ok) throw new Error(await r.text()); console.log(`said to ${to}`); })
+  .catch((e) => { console.error('lookout:', e.message); process.exit(1); });

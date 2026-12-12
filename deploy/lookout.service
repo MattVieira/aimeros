@@ -1,0 +1,13 @@
+[Unit]
+Description=lookout: web window onto herdr-core (127.0.0.1:7330, tailnet via tailscale serve :10000)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/repos/lookout
+ExecStart=/usr/bin/env node server.js
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
