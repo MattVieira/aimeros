@@ -124,7 +124,7 @@ $('#list').addEventListener('click', (e) => { if (e.target.closest('a.row')) dra
 // ---------- routing ----------
 function route() {
   const m = location.hash.match(/^#\/t\/([^/]+)(?:\/(chat|term))?/);
-  closeMenu();
+  closeMenu(); $('#sheet').hidden = true;
   if (!m) { cur = null; document.body.classList.add('home'); showMode(null); renderList(); return; }
   document.body.classList.remove('home');
   const t = findT(m[1]);
@@ -538,7 +538,7 @@ $('#menu').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'thinking') { showThinking = !showThinking; localStorage.thinking = showThinking ? '1' : '0'; document.body.classList.toggle('show-thinking', showThinking); b.querySelector('.sw').classList.toggle('on', showThinking); renderChat(); return; }
   if (a === 'lang') { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; localStorage.lang = lang; b.querySelector('.val').textContent = lang; return; }
-  closeMenu();
+  closeMenu(); $('#sheet').hidden = true;
   if (a === 'details') details();
   if (a === 'select') selectText();
 });
