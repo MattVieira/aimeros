@@ -6,7 +6,7 @@ const path = require('path');
 const { Transcript, unwrapHc, chatMeta, pickCodexRollout, codexContextPct } = require('../lib/transcript');
 
 const tmp = (lines) => {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lookout-')), 't.jsonl');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aimeros-')), 't.jsonl');
   fs.writeFileSync(f, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   return f;
 };
@@ -92,7 +92,7 @@ test('usage → context %: latest assistant usage against the model window', () 
 });
 
 test('codex: the main thread rollout wins over the auto-review (guardian) sub-session', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lookout-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aimeros-'));
   const w = (name, meta, mtime) => {
     const f = path.join(dir, name);
     fs.writeFileSync(f, JSON.stringify({ type: 'session_meta', payload: { base_instructions: { text: 'x'.repeat(100000) }, ...meta } }) + '\n');

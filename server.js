@@ -1,4 +1,4 @@
-// lookout: a web window onto herdr-core terminals.
+// aimeros: a web window onto herdr-core terminals.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -9,15 +9,15 @@ const { Hc } = require('./lib/hc');
 const models = require('./lib/models');
 const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./lib/transcript');
 
-const PORT = +process.env.LOOKOUT_PORT || 7330;
-const HOST = process.env.LOOKOUT_HOST || '127.0.0.1';
-const WHISPER = process.env.LOOKOUT_WHISPER || 'http://127.0.0.1:8878/v1/audio/transcriptions';
+const PORT = +process.env.AIMEROS_PORT || 7330;
+const HOST = process.env.AIMEROS_HOST || '127.0.0.1';
+const WHISPER = process.env.AIMEROS_WHISPER || 'http://127.0.0.1:8878/v1/audio/transcriptions';
 // `hc put` lands files in <core state>/files/<terminal>/; images in the chat are served only from here.
-const HC_STATE = process.env.LOOKOUT_HC_STATE || path.join(os.homedir(), '.local/state/herdr-core');
+const HC_STATE = process.env.AIMEROS_HC_STATE || path.join(os.homedir(), '.local/state/herdr-core');
 const HC_FILES = path.join(HC_STATE, 'default/files');
 const UPLOAD_MAX = 20 * 1024 * 1024;
 const PUT_MAX = 8 * 1024 * 1024; // terminal.put's own limit
-const STATE = process.env.LOOKOUT_STATE || path.join(os.homedir(), '.local/state/lookout');
+const STATE = process.env.AIMEROS_STATE || path.join(os.homedir(), '.local/state/aimeros');
 fs.mkdirSync(STATE, { recursive: true });
 
 // ---- terminals, kept fresh from hc events ----
@@ -47,7 +47,7 @@ async function refresh() {
 refresh();
 setInterval(refresh, 15000);
 
-// ---- "lookout say" messages ----
+// ---- "aimeros say" messages ----
 const SAY_FILE = path.join(STATE, 'say.jsonl');
 let says = [];
 try { says = fs.readFileSync(SAY_FILE, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch {}
@@ -276,4 +276,4 @@ function ptySocket(ws, url) {
   ws.on('close', () => { try { p.kill('SIGHUP'); } catch {} });
 }
 
-server.listen(PORT, HOST, () => console.log(`lookout on http://${HOST}:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`aimeros on http://${HOST}:${PORT}`));

@@ -1,5 +1,5 @@
 {
-  "name": "lookout",
+  "name": "aimeros",
   "version": "1.0.0",
   "description": "A web window onto herdr terminals",
   "main": "server.js",
@@ -23,6 +23,6 @@
     "node-pty@1.1.0": true
   },
   "bin": {
-    "lookout": "bin/lookout"
+    "aimeros": "bin/aimeros"
   }
 }

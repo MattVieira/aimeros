@@ -1,4 +1,4 @@
-// lookout frontend: vanilla JS, no build. marked + DOMPurify for markdown, xterm.js for terminal mode.
+// aimeros frontend: vanilla JS, no build. marked + DOMPurify for markdown, xterm.js for terminal mode.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (n, cls = '') => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
@@ -142,7 +142,7 @@ function renderHeader() {
   const ws = wsOf(t);
   const n = ws ? terminals.filter((x) => wsOf(x) === ws).length : 0;
   $('#pos').textContent = ws && n > 1 ? `${tabOf(t)}/${n}` : '';
-  document.title = `${label(t)} · lookout`;
+  document.title = `${label(t)} · aimeros`;
   const toTerm = cur.mode === 'chat';
   $('#toggle').innerHTML = icon(toTerm ? 'term' : 'chat');
   $('#toggle').setAttribute('aria-label', toTerm ? 'Terminal' : 'Chat');
