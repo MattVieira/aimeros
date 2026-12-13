@@ -24,3 +24,7 @@ Baseline is aimeros b0cb3ed and Bridge Commander bc/ipad-topbar a817dda. The art
 At 127.0.0.1 port 4780, called the board's openArtifact handler with listed card URIs in Chrome at 1440 and touch 390 (iPhone user agent for the iOS path). SLM-180 TXT, LEN-29 CSV and MNC-95 shell opened in the plain body. MNC-349 Markdown used the Markdown body, its PNG fitted to 734 and 336 px and its HTML expanded to 1352 and 365 px. LEN-126 WebM reached readyState 4 on both. SLM-198 PDF used a desktop frame and painted two phone canvases. SLM-44 ZIP offered download. No listed local audio, log, TSV, JSON(L), diff or drawing was available in that board snapshot. Those rows use dispatch code and fixtures. Phone checks are emulation, not physical Safari.
 
 The board caps raw artifacts at 25 MiB by default and buffers them. Aimeros streams files and siblings from disk, including single byte ranges. Playback still depends on browser codecs.
+
+## Aimeros proof
+
+[Open the 32 live screenshots](panes-proof/index.html). On port 7330, the throwaway Bash terminal `am-panes` ran `aimeros pane open test/fixtures/panes/<filename>` for each file. The desktop window maximized the right pane. The touch window selected Panes and used Catppuccin Latte colours locally. Both windows visited PDF page two and returned to page one, and sought to 1.5 seconds in the audio and video. The browser tests also switch away and back to check position retention.
