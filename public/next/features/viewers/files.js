@@ -92,19 +92,68 @@ async function drawing(text) {
   return svgImage(new XMLSerializer().serializeToString(svg), 'Excalidraw scene');
 }
 
+// Display top-level fields as literal text. Keep lists and nested metadata with their key.
+function frontmatter(doc, text) {
+  const block = /^\uFEFF?(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/.exec(text);
+  if (!block) return text;
+  const yaml = block[1] === '---';
+  const field = yaml ? /^([^\s:#][^:]*):(?:\s+|$)(.*)$/ : /^([^\s=#][^=]*?)\s*=\s*(.*)$/;
+  const fields = [];
+  for (const line of block[2].split(/\r?\n/)) {
+    const match = line.match(field);
+    if (!yaml && line.startsWith('[')) fields.push({ key: line, lines: [] });
+    else if (match) fields.push({ key: match[1].trim(), lines: [match[2]] });
+    else if (fields.length) fields.at(-1).lines.push(line);
+    else if (line.trim() && !line.startsWith('#')) return text;
+  }
+  if (!fields.length) return text;
+  const list = element('dl');
+  list.className = 'frontmatter';
+  for (const { key, lines } of fields) {
+    const folded = yaml && /^>[+-]?$/.test(lines[0]);
+    if (yaml && /^[>|][+-]?$/.test(lines[0])) lines.shift();
+    const value = folded ? lines.map(line => line.trim()).join(' ') : lines.join('\n');
+    const row = element('div');
+    row.append(element('dt', key), element('dd', value.trim()));
+    list.append(row);
+  }
+  doc.append(list);
+  return text.slice(block[0].length);
+}
+
+function sectionLink(doc, link, fragment) {
+  link.onclick = event => {
+    event.preventDefault(); // The app owns the location hash.
+    let name;
+    try { name = decodeURIComponent(fragment.slice(1)); } catch { return; }
+    const target = Array.from(doc.querySelectorAll('h1,h2,h3,h4,h5,h6,[id],a[name]')).find(el =>
+      el.id === name || el.name === name || (el.matches('h1,h2,h3,h4,h5,h6') &&
+        el.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-') === name));
+    (target || doc).scrollIntoView();
+  };
+}
+
 function markdown(text, base) {
   const doc = element('div');
   doc.className = 'doc';
   const template = element('template');
-  template.innerHTML = purify.sanitize(md.parse(text), {
+  template.innerHTML = purify.sanitize(md.parse(frontmatter(doc, text)), {
     USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form', 'button'], FORBID_ATTR: ['style', 'srcset'],
     ALLOW_DATA_ATTR: false,
   });
   for (const el of template.content.querySelectorAll('a[href],img[src],video[src],audio[src],source[src]')) {
     const attr = el.tagName === 'A' ? 'href' : 'src';
     const value = el.getAttribute(attr).trim();
-    if (value.startsWith('#')) continue;
+    if (value.startsWith('#')) {
+      if (attr === 'href') sectionLink(doc, el, value);
+      continue;
+    }
     if (!/^([a-z][a-z0-9+.-]*:|\/)/i.test(value)) {
+      if (attr === 'href' && /\.md$/i.test(value)) {
+        try { el.dataset.markdown = decodeURIComponent(value); } catch { el.removeAttribute(attr); continue; }
+        el.setAttribute(attr, '#');
+        continue;
+      }
       const url = new URL(value, location.origin + base);
       if (!url.href.startsWith(location.origin + base)) { el.removeAttribute(attr); continue; }
       el.setAttribute(attr, url.href);

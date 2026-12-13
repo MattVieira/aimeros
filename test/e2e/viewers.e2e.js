@@ -40,6 +40,27 @@ viewer('flight.md', async (pane) => {
   for (const sel of ['.diagram', 'img[alt="Altitude"]']) await pane.locator(sel).evaluate(img => img.decode());
   assert.match(await pane.locator('a').getAttribute('href'), /\/f\/flight.log$/);
 });
+viewer('guide/frontmatter.md', async (pane, page) => {
+  await pane.locator('.frontmatter').waitFor();
+  assert.deepEqual(await pane.locator('dt').allTextContents(), ['name', 'description', 'allowed-tools']);
+  assert.match(await pane.locator('dd').nth(1).textContent(), /colon: and literal <b>markup<\/b> followed by/);
+  assert.equal(await pane.locator('hr, .frontmatter b').count(), 0);
+  assert.deepEqual(await pane.locator('h1,h2').allTextContents(), ['Browser guide', 'Flight notes']);
+  assert.ok(await pane.evaluate(el => el.scrollWidth <= el.clientWidth));
+  const url = page.url();
+  await pane.getByText('Jump to flight notes').click();
+  assert.equal(page.url(), url);
+  if (page.viewportSize().width === PHONE.width) assert.ok(await pane.evaluate(el => el.scrollTop > 0));
+});
+test('follow a relative Markdown link into a TOML document', async () => {
+  await pages[1].getByText('Read the report', { exact: true }).tap();
+  for (const page of pages) {
+    const doc = page.locator('#view .pane.on .doc');
+    await doc.getByRole('heading', { name: 'Flight report' }).waitFor();
+    assert.deepEqual(await doc.locator('dt').allTextContents(), ['title', 'draft']);
+    await doc.locator('img').evaluate(img => img.decode());
+  }
+});
 viewer('flight.html', async (pane) => {
   const frame = pane.frameLocator('iframe');
   await frame.getByText('Launch → Cruise → Land').waitFor();

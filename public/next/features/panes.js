@@ -196,14 +196,19 @@ export function mount(AM) {
   addr.addEventListener('click', (e) => { const b = e.target.closest('[data-reload]'); if (b) reload(b.dataset.reload); });
   view.addEventListener('click', (e) => {
     if (e.target.closest('[data-add]')) return openAdder();
+    const link = e.target.closest('.doc a[data-markdown]');
+    if (link) {
+      e.preventDefault();
+      return openTarget(AM.space().id, link.dataset.markdown, link.closest('.pane').dataset.pane);
+    }
     const cp = e.target.closest('[data-copyurl]');
     if (cp) Promise.resolve().then(() => navigator.clipboard.writeText(cp.dataset.copyurl)).then(() => toast('Link copied'), () => toast('Could not copy the link'));
   });
 
   // ---------- the picker ----------
-  async function openTarget(space, target) {
+  async function openTarget(space, target, relativeTo) {
     AM.ui.closeOverlays();
-    try { await AM.api('/api/pane/open', { space, target }); } catch { return; }
+    try { await AM.api('/api/pane/open', { space, target, relativeTo }); } catch { return; }
     // You asked for it, so on the phone you are taken to it. A pane an agent opens leaves you where you are.
     if (isPhone()) AM.phone('panes');
   }
