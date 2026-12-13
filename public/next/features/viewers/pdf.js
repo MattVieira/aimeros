@@ -1,5 +1,5 @@
 // Native PDF plugins are blocked by the pane's sandbox. Keep only one page bitmap per pane.
-export async function pdf(host, url, signal, previous) {
+export async function pdf(host, url, signal, previous, filename) {
   const lib = await import('./vendor/pdfjs/pdf.min.js');
   if (signal.aborted) return;
   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.js', import.meta.url).href;
@@ -9,6 +9,11 @@ export async function pdf(host, url, signal, previous) {
   if (signal.aborted) return;
   host.innerHTML = '<div class="tools"><button aria-label="Previous page">‹</button><span></span><button aria-label="Next page">›</button><button aria-label="Zoom PDF">Zoom</button></div><div class="sheet"></div>';
   const [back, next, zoom] = host.querySelectorAll('button');
+  const download = document.createElement('a');
+  download.href = url;
+  download.download = filename;
+  download.textContent = 'Download';
+  host.firstElementChild.append(download);
   const sheet = host.lastElementChild;
   let page = Math.min(previous || 1, doc.numPages);
   async function paint(number) {

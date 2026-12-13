@@ -41,9 +41,9 @@ function copyButton(text) {
 }
 
 async function highlight(code, lang) {
-  if (code.textContent.length > 200000) return;
+  if (!lang || code.textContent.length > 200000) return;
   await vendor('highlight.min');
-  if (!lang || !window.hljs.getLanguage(lang)) return;
+  if (!window.hljs.getLanguage(lang)) return;
   code.className = 'language-' + lang;
   window.hljs.highlightElement(code);
 }
@@ -197,7 +197,7 @@ export async function showFile(host, p) {
   }
   try {
     if (p.kind === 'binary') return fail('No inline preview for this file type.');
-    if (p.kind === 'pdf') return await pdf(host, url, signal, Number(host.dataset.page));
+    if (p.kind === 'pdf') return await pdf(host, url, signal, Number(host.dataset.page), p.path.split('/').pop());
     let content;
     if (p.kind === 'audio' || p.kind === 'video') {
       content = player(p.kind, url);

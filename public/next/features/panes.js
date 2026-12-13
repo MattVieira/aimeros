@@ -157,7 +157,7 @@ export function mount(AM) {
   let addrHtml = null;
   function drawAddr(c) {
     const p = c && c.panes.find((x) => x.id === c.active);
-    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span>${source(p, c.sp).html}</span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
+    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
     if (html !== addrHtml) addr.innerHTML = addrHtml = html;
   }
 

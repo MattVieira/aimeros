@@ -129,7 +129,7 @@
 
 /* File viewers */
 #view .pane > .pnote { padding: 28px; color: var(--fg-2); text-align: center; overflow-wrap: anywhere; }
-#view .pnote a { color: var(--acc); }
+#view .tools a, #view .pnote a { color: var(--acc); }
 #view .tools { display: flex; align-items: center; justify-content: end; gap: 6px; position: sticky; top: 0; left: 0; z-index: 1; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--fg-2); font: 13px var(--sans); }
 #view .tools button, #view .doc pre button { background: var(--surface-2); border-radius: 7px; padding: 6px 10px; color: var(--fg-2); font: 12px var(--sans); }
 #view .tools button:is(:hover,[aria-pressed=true]), #view .doc pre button:hover { background: var(--surface-3); color: var(--fg); }
