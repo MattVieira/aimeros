@@ -8,7 +8,7 @@
 <title>aimeros</title>
 <link rel="stylesheet" href="base.css">
 <style>
-  /* Option A: aim tree | chat | artifact. Lookout's drawer becomes the aim tree. */
+  /* Option A: spaces | chat | panes. Lookout's drawer becomes the list of spaces, each in its own theme. */
   #app { height: 100dvh; display: flex; }
   #side { width: 292px; flex: none; background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .dhead { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 8px 0 16px; flex: none; }
@@ -19,10 +19,8 @@
   #split { flex: 1; min-width: 0; display: flex; }
   .chat { flex: 0 0 var(--split); }
   .art { flex: 1; }
-  .aimstrip { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px 0 12px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--acc-soft), transparent 75%); font-size: 13px; }
-  .aimstrip .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .aimstrip .steps { width: 110px; flex: none; margin-left: auto; }
-  .aimstrip .n { color: var(--fg-3); font-size: 12.5px; white-space: nowrap; flex: none; }
+  /* the aim stays in view: one line under the chat header */
+  .aimstrip { flex: none; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--acc-soft), transparent 75%); }
   #hamb, .mseg, #sscrim, #dclose { display: none; }
 
   @media (max-width: 899px) {
@@ -47,7 +45,7 @@
     .tabbar { height: 50px; align-items: center; padding: 0 4px 0 10px; }
     .tabs { align-items: center; gap: 6px; scrollbar-width: none; } .tabs::-webkit-scrollbar { display: none; }
     .tab { top: 0; height: 34px; border-radius: 99px; border: 1px solid var(--line-2); padding: 0 12px; max-width: 200px; flex: none; }
-    .tab.on { background: var(--surface-2); border-color: rgba(139,155,255,.45); padding-right: 6px; }
+    .tab.on { background: var(--surface-2); border-color: var(--acc-line); padding-right: 6px; }
     .tab:not(.on) .tx { display: none; }
     .tabbar .ib { margin: 0; }
   }
@@ -56,30 +54,30 @@
 <body data-m="chat">
 <div id="app">
   <aside id="side">
-    <div class="dhead"><span class="brand"><span data-logo></span>aimeros</span><span class="conn"></span><span class="grow"></span><button class="ib sm" aria-label="New aim" data-icon="plus"></button><button class="ib sm" id="dclose" aria-label="Close" data-icon="x"></button></div>
-    <div class="sec">Aims</div>
+    <div class="dhead"><span class="brand"><span data-logo></span>aimeros</span><span class="conn"></span><span class="grow"></span><button class="ib sm" aria-label="New space" data-icon="plus"></button><button class="ib sm" id="dclose" aria-label="Close" data-icon="x"></button></div>
+    <div class="sec">Spaces</div>
     <nav class="tree" data-tree="tree"></nav>
-    <div class="sidefoot"><button><span data-icon="term"></span>Shells<small>4</small></button></div>
+    <div class="sidefoot"><button><span data-icon="term"></span>Shells<small>4</small></button><button data-settings><span data-icon="sliders"></span>Settings</button></div>
   </aside>
   <div id="sscrim"></div>
 
   <main id="split">
     <section class="chat">
       <header class="chdr">
-        <button class="ib" id="hamb" aria-label="Aims" data-icon="menu"></button>
+        <button class="ib" id="hamb" aria-label="Spaces" data-icon="menu"></button>
         <span data-conv-icon></span>
         <div class="htitle"><div class="ttl" data-conv-title></div><div class="subt" data-conv-sub></div></div>
-        <div class="mseg"><button data-m="chat" class="on" aria-label="Chat"><span data-icon="chat"></span></button><button data-m="art" aria-label="Artifacts"><span data-icon="tabs"></span><span data-tab-count></span></button></div>
+        <div class="mseg"><button data-m="chat" class="on" aria-label="Chat"><span data-icon="chat"></span></button><button data-m="art" aria-label="Panes"><span data-icon="tabs"></span><span data-pane-count></span></button></div>
         <button class="ib sm boxed desk" aria-label="Terminal" data-icon="term"></button>
         <button class="ib sm desk" aria-label="More" data-icon="dots"></button>
       </header>
-      <div class="aimstrip"><span data-aim-ring="20"></span><span class="t" data-aim-title></span><div class="steps bars" data-aim-steps></div><span class="n" data-aim-count></span></div>
+      <div class="aimstrip aimline"><span data-icon="aim"></span><span class="t" data-aim-line></span></div>
       <div class="scroller"><div class="col"><div id="msgs"></div><div id="working"><span class="pulse"><i></i><i></i><i></i></span><span class="wtxt">Working</span><time>4:12</time></div></div></div>
       <div class="dock" data-composer></div>
     </section>
     <div class="divider" data-divider="chat-left"></div>
     <section class="art">
-      <div class="tabbar"><div class="tabs" data-tabs role="tablist"></div><button class="ib sm" data-add aria-label="Add artifact" data-icon="plus"></button></div>
+      <div class="tabbar"><div class="tabs" data-tabs role="tablist"></div><button class="ib sm" data-add aria-label="Add a pane" data-icon="plus"></button></div>
       <div class="addr" data-addr></div>
       <div class="view" id="view"></div>
     </section>
@@ -89,8 +87,8 @@
 <script>
   const mode = (m) => { document.body.dataset.m = m; document.querySelectorAll('.mseg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); };
   const drawer = (on) => document.body.classList.toggle('drawer', on);
-  // On the phone, opening an artifact from a chat link or the picker takes you to it.
-  AM.init({ tab: (id, why) => { if (AM.isPhone() && (why === 'link' || why === 'add')) mode('art'); }, conv: () => { drawer(false); mode('chat'); }, aim: () => { drawer(false); mode('chat'); } });
+  // On the phone, opening a pane from a chat link or the picker takes you to it. One an agent opens does not.
+  AM.init({ pane: (id, why) => { if (AM.isPhone() && (why === 'link' || why === 'add')) mode('art'); }, conv: () => { drawer(false); mode('chat'); }, space: () => { drawer(false); mode('chat'); } });
   document.querySelector('.mseg').onclick = (e) => { const b = e.target.closest('button'); if (b) mode(b.dataset.m); };
   document.getElementById('hamb').onclick = () => drawer(true);
   document.getElementById('sscrim').onclick = document.getElementById('dclose').onclick = () => drawer(false);

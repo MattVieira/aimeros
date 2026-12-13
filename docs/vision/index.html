@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aimeros · vision and spirit</title>
-<!-- The vision page from MNC-349: the captain's vision said back to him, plus the open questions.
-     One self-contained file (font and logo inlined) so it can be attached to the card as is.
+<!-- The vision page from MNC-349, rewritten around the captain's ten answers (MNC-352): the open
+     questions are now the Decided section. One self-contained file (font and logo inlined) so it
+     can be attached to a card as is.
      Live copy (here.now, permanent): https://snowy-canopy-vy4r.here.now/
      Republish to the same URL: publish.sh docs/vision --slug snowy-canopy-vy4r -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111216'/%3E%3Ccircle cx='29' cy='36' r='14' fill='none' stroke='%238b9bff' stroke-width='4.5'/%3E%3Ccircle cx='29' cy='36' r='5.5' fill='%238b9bff'/%3E%3Cpath d='M29 36L49 16M44 14v7h7' fill='none' stroke='%23ececf1' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -25,14 +26,14 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--sans); font-feature-settings: "cv11", "ss01"; }
 a { color: var(--acc); text-decoration: none; } a:hover { text-decoration: underline; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 18px 72px; }
 header.top { display: flex; align-items: center; gap: 10px; padding: 18px 0; font-size: 14px; color: var(--fg-3); }
 header.top .mark { width: 26px; height: 26px; flex: none; }
 header.top b { color: var(--fg); font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
-header.top .tag { margin-left: auto; border: 1px solid var(--line-2); border-radius: 99px; padding: 2px 10px; font-size: 12.5px; white-space: nowrap; }
+header.top .tag { margin-left: auto; border: 1px solid var(--aim-line); background: var(--aim-soft); color: var(--aim); border-radius: 99px; padding: 2px 11px; font-size: 12.5px; white-space: nowrap; }
 .mk-r { stroke: var(--acc); fill: none; } .mk-e { fill: var(--acc); } .mk-a { stroke: var(--fg); fill: none; }
 
 h1 { font-size: clamp(30px, 5.4vw, 54px); line-height: 1.08; letter-spacing: -.03em; font-weight: 680; margin: 26px 0 16px; max-width: 17em; }
@@ -46,6 +47,7 @@ p { margin: 0 0 12px; } .intro { color: var(--fg-2); max-width: 46em; margin-bot
 q { quotes: '"' '"'; color: var(--fg); font-style: italic; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; }
 .small { font-size: 13.5px; color: var(--fg-3); }
+s { color: var(--fg-3); text-decoration-color: var(--fg-3); }
 
 /* owner pills */
 .own { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 9px 2px 8px; border-radius: 99px; white-space: nowrap; border: 1px solid; }
@@ -54,6 +56,23 @@ q { quotes: '"' '"'; color: var(--fg); font-style: italic; }
 .own.aim { color: var(--aim); background: var(--aim-soft); border-color: var(--aim-line); }
 .own.repo { color: var(--repo); background: var(--repo-soft); border-color: var(--repo-line); }
 .own.har { color: var(--har); background: var(--har-soft); border-color: var(--har-line); }
+
+/* the aim: one line, with the bullseye */
+.aimpill { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; padding: 7px 14px 7px 10px; border-radius: 12px; border: 1px solid var(--aim-line); background: var(--aim-soft); font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.aimpill svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--aim); stroke-width: 1.8; }
+.aimpill.none { border-style: dashed; border-color: var(--line-2); background: none; color: var(--fg-3); font-weight: 500; }
+.aimpill.none svg { stroke: var(--fg-3); }
+
+/* a space's tile, in its theme */
+.tile { --tb: #111216; --ta: #8b9bff; width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center; background: var(--tb); border: 1.5px solid var(--ta); font-size: 15px; line-height: 1; }
+.th-dra { --tb: #282a36; --ta: #bd93f9; --tf: #f8f8f2; --ts: #343746; }
+.th-sol { --tb: #fdf6e3; --ta: #268bd2; --tf: #073642; --ts: #eee8d5; }
+.th-nord { --tb: #2e3440; --ta: #88c0d0; --tf: #eceff4; --ts: #3b4252; }
+.th-gruv { --tb: #282828; --ta: #fe8019; --tf: #ebdbb2; --ts: #3c3836; }
+.th-tokyo { --tb: #1a1b26; --ta: #7aa2f7; --tf: #c0caf5; --ts: #24283b; }
+.th-aim { --tb: #111216; --ta: #8b9bff; --tf: #ececf1; --ts: #23252d; }
+.th-mono { --tb: #272822; --ta: #66d9ef; --tf: #f8f8f2; --ts: #3e3d32; }
+.th-gh { --tb: #ffffff; --ta: #0969da; --tf: #1f2328; --ts: #eaeef2; }
 
 /* 1 · one line */
 .oneline { font-size: clamp(19px, 2.3vw, 25px); line-height: 1.35; letter-spacing: -.012em; font-weight: 560; border-left: 3px solid var(--acc); padding: 4px 0 4px 18px; margin: 0 0 22px; max-width: 34em; }
@@ -83,17 +102,22 @@ q { quotes: '"' '"'; color: var(--fg); font-style: italic; }
 .notes .card p:last-child { margin: 0; }
 .notes .card p { color: var(--fg-2); font-size: 15px; }
 code { font: 13px var(--mono); background: var(--surface-2); padding: 1px 6px; border-radius: 6px; color: var(--fg); }
+.words { display: grid; gap: 0; margin-top: 10px; }
+.words div { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--fg-2); }
+.words b { color: var(--fg); font-weight: 650; font-size: 15.5px; }
 .hands { display: flex; align-items: center; gap: 8px; margin: 12px 0 14px; font-size: 13px; }
 .hands .who { flex: none; padding: 6px 11px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
 .hands .strip { flex: 1; min-width: 0; display: flex; gap: 4px; padding: 5px; border-radius: 11px; border: 1px solid var(--aim-line); background: var(--aim-soft); }
 .hands .strip span { flex: 1; min-width: 0; text-align: center; padding: 4px 2px; border-radius: 7px; background: rgba(0,0,0,.3); font: 11.5px var(--mono); color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hands .strip span.on { color: var(--fg); background: var(--surface-3); }
 .hands svg { flex: none; width: 18px; height: 12px; fill: none; stroke: var(--fg-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.verbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.verbs span { font: 600 12.5px var(--mono); padding: 4px 10px; border-radius: 8px; border: 1px solid var(--aim-line); color: var(--aim); background: var(--aim-soft); }
 
 /* 3 · a space */
 .mock { display: grid; grid-template-columns: 54px 1fr 310px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 18px; overflow: hidden; min-height: 372px; }
 .m-rail { border-right: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.ringi { width: 30px; height: 30px; } .ringi.dim { opacity: .45; }
+.m-rail .tile.cur { box-shadow: 0 0 0 3px var(--aim-soft); }
 .m-stage { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
 .m-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); position: relative; background: var(--aim-soft); }
 .m-tab { font: 12.5px var(--mono); padding: 6px 11px; border-radius: 9px 9px 0 0; color: var(--fg-3); white-space: nowrap; }
@@ -106,10 +130,9 @@ code { font: 13px var(--mono); background: var(--surface-2); padding: 1px 6px; b
 .srow i.ok { background: var(--ok); } .srow i.wk { background: var(--acc); } .srow i.wn { background: var(--warn); }
 .srow span:last-child { color: var(--fg-3); font-size: 12.5px; white-space: nowrap; }
 .m-chat { display: flex; flex-direction: column; min-width: 0; }
-.m-goal { margin: 10px; border: 1px solid var(--aim-line); border-radius: 14px; background: var(--aim-soft); padding: 11px 12px; position: relative; }
-.m-goal .gt { display: flex; gap: 9px; align-items: center; font-weight: 640; font-size: 14.5px; line-height: 1.25; padding-right: 76px; }
-.m-goal .gt svg { width: 26px; height: 26px; flex: none; }
-.bars { display: flex; gap: 4px; margin-top: 10px; } .bars i { flex: 1; height: 5px; border-radius: 9px; background: var(--surface-3); } .bars i.d { background: var(--ok); } .bars i.w { background: var(--acc); }
+.m-space { margin: 10px 10px 0; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid var(--herdr-line); border-radius: 14px 14px 0 0; background: var(--herdr-soft); font-weight: 650; font-size: 14.5px; position: relative; }
+.m-aim { margin: 0 10px 10px; border: 1px solid var(--aim-line); border-top: 0; border-radius: 0 0 14px 14px; background: var(--aim-soft); padding: 9px 88px 9px 11px; position: relative; display: flex; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 560; line-height: 1.3; }
+.m-aim svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--aim); stroke-width: 1.8; }
 .m-conv { margin: 0 10px 10px; padding: 9px 10px 11px; border: 1px solid var(--herdr-line); border-radius: 14px; background: var(--herdr-soft); position: relative; flex: 1; }
 .crow { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 4px 0; }
 .crow.k { padding-left: 20px; color: var(--fg-2); }
@@ -136,27 +159,26 @@ code { font: 13px var(--mono); background: var(--surface-2); padding: 1px 6px; b
 .life .row { display: grid; grid-template-columns: 220px 1fr 84px; gap: 12px; align-items: center; padding: 6px 0; font-size: 14.5px; }
 .life .bar { height: 8px; border-radius: 9px; background: var(--surface-2); overflow: hidden; } .life .bar i { display: block; height: 100%; border-radius: 9px; background: var(--acc); }
 .life .row span:last-child { color: var(--fg-3); font-size: 13px; text-align: right; }
-.life .row.bc { color: var(--fg-3); } .life .row.bc .bar i { background: var(--fg-3); }
 
-/* 5 · big picture */
+/* 5 · what you watch */
 .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
 .versus .card { padding: 14px 16px 16px; }
-.versus h3 { margin-bottom: 10px; }
-.kan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .kan div { background: var(--bg-2); border-radius: 9px; padding: 6px; min-height: 118px; }
-.kan b { display: block; font: 600 10px var(--mono); color: var(--fg-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
-.kan i { display: block; height: 16px; border-radius: 5px; background: var(--surface-3); margin-bottom: 5px; } .kan i.a { background: rgba(139,155,255,.5); } .kan i.g { background: rgba(74,222,128,.4); }
-.stat { background: var(--bg-2); border-radius: 9px; padding: 10px 12px 4px; min-height: 118px; }
+.versus h3 { margin: 8px 0 12px; }
+.holds { background: var(--bg-2); border-radius: 9px; padding: 14px 12px; min-height: 132px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; justify-content: center; }
+.stat { background: var(--bg-2); border-radius: 9px; padding: 10px 12px 4px; min-height: 132px; }
 .stat .hl { font-weight: 650; font-size: 14.5px; margin: 0 0 6px; } .stat .srow { font-size: 13px; padding: 6px 0; }
-.cmp { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.cmp .r { display: grid; grid-template-columns: 170px 1fr 1fr; border-top: 1px solid var(--line); }
-.cmp .r:first-child { border-top: 0; background: var(--surface); font-weight: 650; font-size: 14px; }
-.cmp .r > div { padding: 11px 14px; font-size: 14.5px; line-height: 1.42; }
-.cmp .r > div:first-child { color: var(--fg-3); font-size: 13.5px; }
-.cmp .r > div:nth-child(2) { color: var(--fg-2); border-left: 1px solid var(--line); }
-.cmp .r > div:nth-child(3) { border-left: 1px solid var(--line); background: var(--aim-soft); }
-.cmp b { font-weight: 640; color: var(--fg); }
 
 /* 6 · stored where */
+.machine { border: 1px dashed var(--line-2); border-radius: 18px; padding: 14px; margin-bottom: 14px; }
+.machine > b { display: block; font: 600 11.5px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-3); margin: 0 4px 12px; }
+.machine .boxes { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 12px; }
+.mbox { border: 1px solid; border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.mbox h3 { margin: 0 0 4px; } .mbox p { margin: 0; font-size: 14px; color: var(--fg-2); line-height: 1.42; }
+.mbox.herdr { background: var(--herdr-soft); border-color: var(--herdr-line); } .mbox.herdr h3 { color: var(--herdr); }
+.mbox.aim { background: var(--aim-soft); border-color: var(--aim-line); } .mbox.aim h3 { color: var(--aim); }
+.mbox.repo { background: var(--repo-soft); border-color: var(--repo-line); } .mbox.repo h3 { color: var(--repo); }
+.mbox pre { margin: 10px 0 0; padding: 9px 10px; border-radius: 9px; background: rgba(0,0,0,.32); font: 11.5px/1.55 var(--mono); color: var(--fg-2); overflow-x: auto; }
+.mbox .never { display: inline-block; margin-top: 10px; font: 600 12px var(--mono); color: var(--repo); border: 1px solid var(--repo-line); border-radius: 8px; padding: 3px 9px; }
 .key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 14px; font-size: 13.5px; color: var(--fg-3); align-items: center; }
 .key span { display: inline-flex; gap: 7px; align-items: center; } .key i { font-style: normal; }
 .store { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -167,11 +189,44 @@ code { font: 13px var(--mono); background: var(--surface-2); padding: 1px 6px; b
 .store .o { display: flex; flex-wrap: wrap; gap: 5px; }
 .store .d { font-size: 14px; color: var(--fg-2); line-height: 1.42; }
 
-/* 7 · questions */
-ol.qs { list-style: none; margin: 0; padding: 0; counter-reset: q; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-ol.qs li { counter-increment: q; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 14px 54px; position: relative; font-size: 14.5px; color: var(--fg-2); line-height: 1.45; }
-ol.qs li::before { content: counter(q); position: absolute; left: 14px; top: 13px; width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid var(--acc); color: var(--acc); font: 650 13px/24px var(--sans); text-align: center; }
-ol.qs b { display: block; color: var(--fg); font-weight: 640; font-size: 15.5px; margin-bottom: 3px; letter-spacing: -.005em; }
+/* 7 · decided */
+.dec { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 16px 16px 56px; position: relative; min-width: 0; display: flex; flex-direction: column; }
+.rule .no { position: absolute; left: 15px; top: 15px; width: 28px; height: 28px; border-radius: 50%; background: var(--acc); color: var(--bg); font: 700 13.5px/28px var(--sans); text-align: center; }
+.rule h3 { font-size: 17px; letter-spacing: -.012em; margin: 2px 0 4px; }
+.rule p { font-size: 14.5px; color: var(--fg-2); line-height: 1.45; margin: 0 0 12px; }
+.rule .viz { margin-top: auto; background: var(--bg-2); border-radius: 11px; padding: 11px 12px; display: flex; flex-wrap: wrap; gap: 7px 8px; align-items: center; font-size: 13.5px; min-width: 0; }
+.rule.wide { grid-column: 1 / -1; }
+.rule.split { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: center; } .rule.split p { margin: 0; } .rule.split .viz { margin: 0; }
+.rule.foot { background: none; border-style: dashed; } .rule.foot .no { background: var(--surface-3); color: var(--fg-2); } .rule.foot h3 { font-size: 15.5px; color: var(--fg-2); } .rule.foot p { margin: 0; color: var(--fg-3); }
+.w { font: 600 13px var(--mono); padding: 3px 9px; border-radius: 8px; border: 1px solid var(--line-2); white-space: nowrap; }
+.w.a { color: var(--aim); border-color: var(--aim-line); background: var(--aim-soft); }
+.w.h { color: var(--herdr); border-color: var(--herdr-line); background: var(--herdr-soft); }
+.w.x { color: var(--fg-3); text-decoration: line-through; border-style: dashed; font-weight: 500; }
+.arr { color: var(--fg-3); }
+.brk { flex-basis: 100%; height: 0; }
+.spacebox { flex: 1; min-width: 0; border: 1.5px dashed var(--fg-3); border-radius: 12px; padding: 9px 10px; display: grid; gap: 7px; }
+.spacebox .crow { padding: 1px 0; font-size: 13px; }
+.pstrip { display: flex; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid var(--aim-line); background: var(--aim-soft); min-width: 0; flex: 1; }
+.pstrip span { flex: 1; min-width: 0; text-align: center; padding: 3px 4px; border-radius: 7px; background: rgba(0,0,0,.3); font: 11.5px var(--mono); color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pstrip span.on { color: var(--fg); background: var(--surface-3); }
+.cv { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.cv span { font-size: 12.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--fg-3); white-space: nowrap; }
+.cv span.on { color: var(--fg); border-color: var(--herdr-line); background: var(--herdr-soft); }
+.prompt { flex: 1; min-width: 0; font: 12.5px/1.5 var(--mono); color: var(--fg-2); border-left: 2px solid var(--repo); padding-left: 10px; }
+.cust { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 10px; margin-top: auto; }
+.cust > div { background: var(--bg-2); border-radius: 11px; padding: 11px 12px; min-width: 0; }
+.cust h4 { margin: 0 0 8px; font: 600 11.5px/1.2 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--fg-3); }
+.cust .to { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--fg-2); margin-bottom: 6px; }
+.swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sw { background: var(--tb); color: var(--tf); border: 1px solid rgba(128,128,128,.35); border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
+.sw::before { content: ""; width: 16px; height: 7px; border-radius: 9px; background: var(--ta); flex: none; }
+.slist { display: grid; gap: 6px; }
+.srw { background: var(--ts); color: var(--tf); border: 1px solid var(--ta); border-radius: 10px; padding: 6px 9px; display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; }
+.srw .tile { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+.srw small { font-weight: 500; opacity: .7; margin-left: auto; font-size: 11.5px; white-space: nowrap; }
+.ren { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; margin-bottom: 8px; }
+.ren .f { padding: 3px 9px; border-radius: 7px; background: var(--surface-2); } .ren .f.ed { outline: 2px solid var(--acc); outline-offset: 1px; background: var(--bg); }
 footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--fg-3); }
 
 @media (max-width: 860px) {
@@ -185,17 +240,14 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
   .m-chat { order: 2; } .m-conv { flex: none; }
   .topo { grid-template-columns: 1fr; } .topo svg { max-width: 420px; margin-inline: auto; }
   .store .r { grid-template-columns: 1fr auto; gap: 4px 10px; } .store .d { grid-column: 1 / -1; } .store .o { justify-content: flex-end; }
-  ol.qs { grid-template-columns: 1fr; }
+  .dec, .machine .boxes, .cust, .rule.split { grid-template-columns: 1fr; } .rule.split p { margin-bottom: 12px; }
 }
 @media (max-width: 640px) {
   .two, .notes, .restore, .versus { grid-template-columns: 1fr; }
   .life .row { grid-template-columns: 1fr 70px; gap: 4px 10px; } .life .bar { grid-column: 1 / -1; order: 3; }
-  .cmp .r { grid-template-columns: 1fr 1fr; }
-  .cmp .r > div:first-child { grid-column: 1 / -1; padding: 9px 14px 0; font: 600 11px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
-  .cmp .r:first-child > div:first-child { display: none; }
-  .cmp .r > div:nth-child(2) { border-left: 0; }
-  .cmp .r > div { padding: 8px 14px 11px; font-size: 14px; }
-  header.top .tag { display: none; }
+  header.top span:not(.tag) { display: none; }
+  .m-tabs .own i { display: none; }
+  .rule { padding: 54px 14px 14px; }
 }
 </style>
 </head>
@@ -208,7 +260,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <circle class="mk-e" cx="27" cy="37" r="7"/>
       <path class="mk-a" d="M27 37L54 10M47 8v9h9" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.6"/>
     </symbol>
-    <symbol id="ring" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="none" stroke="#2c2f39" stroke-width="3"/><path d="M15 4a11 11 0 0 1 10.5 14.3" fill="none" stroke="#8b9bff" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="15" r="4" fill="#8b9bff"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" style="fill:currentColor"/></symbol>
     <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l6 3-6 3" fill="none" stroke="#a6a9b6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l6 3-6 3" fill="none" stroke="#4fd1b5" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
     <marker id="ahr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l6 3-6 3" fill="none" stroke="#f2b866" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
@@ -220,21 +272,22 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 <header class="top">
   <svg class="mark"><use href="#mark"/></svg>
   <b>aimeros</b><span>vision and spirit</span>
-  <span class="tag">draft for your review</span>
+  <a class="tag" href="#decided">your ten answers are in</a>
 </header>
 
 <h1>A window onto herdr. <em>An operating system for working with AI.</em></h1>
-<p class="lede">This page says your vision back to you so you can tell me where I got it wrong. It covers what aimeros is, what it knows, and where each piece of information lives. The technical design comes after you agree with this.</p>
+<p class="lede">The vision, rewritten around your ten answers. It covers what aimeros is, what it knows, and where each piece of information lives. The ten decisions are <a href="#decided">listed at the end</a>.</p>
 
 <section>
   <p class="eyebrow">1 · In one line</p>
-  <p class="oneline">aimeros is a window and portal onto herdr, built for goal-oriented work, and agnostic about your work process and about who talks to whom. <span class="pero">"opinionado pero no mucho"</span></p>
+  <p class="oneline">aimeros is a window and portal onto herdr, built for work that has an aim, and agnostic about your work process and about who talks to whom. <span class="pero">"opinionado pero no mucho"</span></p>
   <div class="two">
     <div class="card yes">
       <h3>Where it has an opinion</h3>
       <ul>
-        <li>A space can carry a goal.</li>
-        <li>Artifacts open in tabs beside the conversation.</li>
+        <li>A space is where you focus on one problem.</li>
+        <li>A space can carry an aim. One line, and optional.</li>
+        <li>Artifacts open in panes beside the conversation.</li>
         <li>The agent can drive the window, the same as you.</li>
         <li>Reopen a space and it comes back the way you left it.</li>
       </ul>
@@ -243,13 +296,14 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
       <h3>Where it stays out</h3>
       <ul>
         <li>How you run the work.</li>
-        <li>Which conversation commands which.</li>
+        <li>Which conversation commands which. It knows no roles.</li>
         <li>How long a conversation lives.</li>
         <li>What a status artifact looks like.</li>
+        <li>Steps and progress. It tracks neither.</li>
       </ul>
     </div>
   </div>
-  <p class="small" style="margin-top:12px">In your words, <q>a smarter herdr</q> that works well with goals and agents that talk to each other, and forces neither.</p>
+  <p class="small" style="margin-top:12px">In your words, <q>a smarter herdr</q> that works well with aims and agents that talk to each other, and forces neither.</p>
 </section>
 
 <section>
@@ -260,30 +314,35 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
     <div class="lhead"><span>Layer</span><span>What it knows</span><span>What a conversation takes from it</span></div>
     <div class="layer repo">
       <div><div class="nm">Your repo</div><div class="what">The work process. Different for every person and every kind of work.</div></div>
-      <div class="chips"><span class="chip">goals</span><span class="chip">status artifacts</span><span class="chip">playbooks</span><span class="chip">conversation roles</span></div>
-      <div class="takes"><b>A conversation here</b>Reads the playbooks to learn its role. Writes the status.</div>
+      <div class="chips"><span class="chip">the aim's full story</span><span class="chip">status artifacts</span><span class="chip">playbooks</span><span class="chip">prompts, and any roles they give</span></div>
+      <div class="takes"><b>A conversation here</b>Reads its prompt and the playbooks. Writes the status.</div>
     </div>
     <div class="layer aim">
-      <div><div class="nm">aimeros</div><div class="what">What herdr doesn't hold, attached to a herdr space.</div></div>
-      <div class="chips"><span class="chip">the goal</span><span class="chip">open artifact tabs</span><span class="chip">your customisations</span><span class="chip">a CLI and a skill for agents</span></div>
-      <div class="takes"><b>A conversation here</b>Opens a tab for you. Sees the tabs you have open.</div>
+      <div><div class="nm">aimeros</div><div class="what">What herdr doesn't hold, attached to a herdr space and kept on this machine.</div></div>
+      <div class="chips"><span class="chip">the aim line</span><span class="chip">the space's panes</span><span class="chip">themes</span><span class="chip">a CLI and a skill for agents</span></div>
+      <div class="takes"><b>A conversation here</b>Opens, switches and closes panes. Sees which are open.</div>
     </div>
     <div class="layer herdr">
       <div><div class="nm">herdr</div><div class="what">Terminals, and the agents running in them.</div></div>
-      <div class="chips"><span class="chip">terminals</span><span class="chip">sessions that stay alive</span><span class="chip">spaces and their tabs</span><span class="chip">driving other terminals</span><span class="chip">agents peeking at each other</span><span class="chip">agents talking to each other</span></div>
-      <div class="takes"><b>A conversation here</b>Starts workers, reads their screens, sends them messages.</div>
+      <div class="chips"><span class="chip">terminals</span><span class="chip">sessions that stay alive</span><span class="chip">spaces and their tabs</span><span class="chip">names and order</span><span class="chip">parent and child</span><span class="chip">agents peeking at each other</span><span class="chip">agents talking to each other</span></div>
+      <div class="takes"><b>A conversation here</b>Starts children, reads their screens, sends them messages.</div>
     </div>
   </div>
   <div class="notes">
     <div class="card">
-      <h3>The name you couldn't remember</h3>
-      <p>herdr calls the grouping a <b>space</b>. A space holds tabs, and a tab holds terminals. Every terminal carries its space and its tab as labels, so aimeros has something to hang its extra state on.</p>
-      <p class="small" style="margin:0">The older <code>herdr</code> command line says "workspace" for the same thing, and so does aimeros's own details sheet today.</p>
+      <h3>Four words</h3>
+      <div class="words">
+        <div><b>space</b><span>Where you focus on one problem. Holds tabs of terminals.</span><span class="own herdr">herdr</span></div>
+        <div><b>tab</b><span>A group of terminals in a space. The word stays herdr's.</span><span class="own herdr">herdr</span></div>
+        <div><b>aim</b><span>One optional line saying what the space is for.</span><span class="own aim">aimeros</span></div>
+        <div><b>pane</b><span>An artifact open beside the chat. A repo file or a URL.</span><span class="own aim">aimeros</span></div>
+      </div>
     </div>
     <div class="card">
-      <h3>Four hands on the same tabs</h3>
+      <h3>Four hands on the same panes</h3>
       <div class="hands"><span class="who">You</span><svg viewBox="0 0 18 12"><path d="M2 6h14M5 3L2 6l3 3M13 3l3 3-3 3"/></svg><div class="strip"><span class="on">status</span><span>plan</span><span>PR</span></div><svg viewBox="0 0 18 12"><path d="M2 6h14M5 3L2 6l3 3M13 3l3 3-3 3"/></svg><span class="who">Agent</span></div>
-      <p>aimeros ships a CLI and a skill. An agent that loads the skill can open a tab for you and see which tabs you have open, so the two of you work <q>a quatro mãos</q>. Which commands exist is undecided. The channel has to be there from the start.</p>
+      <div class="verbs"><span>open</span><span>switch</span><span>close</span><span>list</span></div>
+      <p>aimeros ships a CLI and a skill. An agent that loads the skill can do to the panes what you can, including the one you are looking at, so the two of you work <q>a quatro mãos</q>.</p>
     </div>
   </div>
   <p class="small" style="margin-top:12px">Your example of the rule is driving a shell in another terminal. That is herdr's knowledge, because herdr alone can already do it. aimeros never learns it a second time.</p>
@@ -291,179 +350,256 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line);
 
 <section>
   <p class="eyebrow">3 · The unit</p>
-  <h2>A space, with a little more on it</h2>
-  <p class="intro">A herdr space already groups conversations and terminals. aimeros adds the goal, the artifact tabs and your customisations. The colours show who owns each part of the screen, in the layout of mockup option C.</p>
+  <h2>One space, one aim</h2>
+  <p class="intro">A herdr space already groups conversations and terminals. aimeros adds the aim line, the panes and a theme. Agents started in a space spawn their children there, and no second space opens for the same problem. The colours show who owns each part of the screen, in the layout of mockup option C.</p>
   <div class="mock">
-    <div class="m-rail"><svg class="ringi"><use href="#ring"/></svg><svg class="ringi dim"><use href="#ring"/></svg><svg class="ringi dim"><use href="#ring"/></svg></div>
+    <div class="m-rail"><span class="tile th-aim cur">📦</span><span class="tile th-dra">⌨️</span><span class="tile th-sol">🌙</span></div>
     <div class="m-stage">
-      <div class="m-tabs"><span class="m-tab on">status.html</span><span class="m-tab">plan.md</span><span class="m-tab">PR 482</span><span class="own aim" style="margin-left:auto;margin-bottom:6px">aimeros</span></div>
+      <div class="m-tabs"><span class="m-tab on">📊 status</span><span class="m-tab">plan.md</span><span class="m-tab">PR 482</span><span class="own aim" style="margin-left:auto;margin-bottom:6px">aimeros<i style="font-style:normal">&nbsp;· panes</i></span></div>
       <div class="m-art">
         <span class="own repo tagc" style="top:14px;right:12px">your repo</span>
-        <p class="hl">Export 50k images in under 30 s</p>
+        <p class="hl">Export under 30 s</p>
         <p class="sub">Now 52 s. Was 2:10.</p>
         <div class="srow"><i class="ok"></i><span>Stream the zip</span><span>ready for you</span></div>
-        <div class="srow"><i class="wk"></i><span>Parallel image fetch</span><span>a worker is on it</span></div>
+        <div class="srow"><i class="wk"></i><span>Parallel image fetch</span><span>a child is on it</span></div>
         <div class="srow"><i class="wn"></i><span>50k benchmark</span><span>needs your call</span></div>
         <div class="srow"><i></i><span>Flip the flag</span><span>queued</span></div>
       </div>
     </div>
     <div class="m-chat">
-      <div class="m-goal">
-        <span class="own aim tagc">aimeros</span>
-        <div class="gt"><svg><use href="#ring"/></svg><span>Export 50k images in under 30 s</span></div>
-        <div class="bars"><i class="d"></i><i class="d"></i><i class="w"></i><i></i><i></i></div>
-      </div>
+      <div class="m-space"><span class="tile th-aim" style="width:26px;height:26px;font-size:13px">📦</span>Export<span class="own herdr tagc">herdr</span></div>
+      <div class="m-aim"><svg><use href="#eye"/></svg><span>Export 50k images in under 30 s</span><span class="own aim tagc">aimeros</span></div>
       <div class="m-conv">
         <span class="own herdr tagc">herdr</span>
-        <div class="crow"><i class="wk"></i><b>Lead</b></div>
+        <div class="crow"><i class="wk"></i><b>Faster export</b></div>
         <div class="crow k"><i class="ok"></i>Stream the zip</div>
         <div class="crow k"><i class="wk"></i>Parallel image fetch</div>
         <div class="crow k"><i class="wn"></i>50k benchmark</div>
         <div class="bub me">Where are we?</div>
-        <div class="bub">52 s. I updated the status and opened it beside you.</div>
+        <div class="bub">52 s. I updated the status and switched your pane to it.</div>
       </div>
     </div>
   </div>
   <h3 style="margin-top:26px">Reopen a space and you get back</h3>
   <div class="restore">
-    <div class="card"><span class="own herdr">herdr</span><h3>The conversations</h3><p>Still alive, in the terminals where you left them.</p></div>
-    <div class="card"><span class="own aim">aimeros</span><h3>Their tabs</h3><p>The artifacts that were open beside them.</p></div>
-    <div class="card"><span class="own aim">aimeros</span><h3>The goal</h3><p>What this space is for.</p></div>
+    <div class="card"><span class="own herdr">herdr</span><h3>The conversations</h3><p>Still alive, in the terminals where you left them, under the names and in the order you gave them.</p></div>
+    <div class="card"><span class="own aim">aimeros</span><h3>The panes</h3><p>They belong to the space. Move to a child conversation and the same panes stay open.</p></div>
+    <div class="card"><span class="own aim">aimeros</span><h3>The aim and the theme</h3><p>The line that says what the space is for, if you wrote one, and its colours.</p></div>
   </div>
 </section>
 
 <section>
   <p class="eyebrow">4 · Topologies</p>
   <h2>Any shape of conversation</h2>
-  <p class="intro">aimeros doesn't care who talks to whom. These have to work, and so do shapes nobody has tried yet.</p>
+  <p class="intro">aimeros doesn't care who talks to whom, and it has no word for lead or worker. These have to work, and so do shapes nobody has tried yet.</p>
   <div class="topo">
     <div class="card">
-      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to a lead that owns a goal. The lead starts three workers and writes a status artifact.">
+      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to the first conversation of a space. Its prompt tells it to pursue the aim. It starts three child conversations in the same space and writes a status artifact.">
         <rect class="d-space" x="30" y="46" width="250" height="168" rx="14"/><rect class="d-space" x="22" y="52" width="250" height="168" rx="14"/>
         <rect class="d-space bk" x="14" y="58" width="250" height="168" rx="14"/>
         <text class="d-s" x="26" y="216">one space</text>
         <rect class="d-you" x="111" y="6" width="56" height="24" rx="12"/><text class="d-yt" x="139" y="22" text-anchor="middle">You</text>
         <path class="d-ln" d="M139 30V74" marker-end="url(#ah)"/>
-        <rect class="d-lead" x="64" y="76" width="150" height="44" rx="10"/>
-        <circle cx="84" cy="98" r="8" fill="none" stroke="#8b9bff" stroke-width="2.4"/><circle cx="84" cy="98" r="3" fill="#8b9bff"/>
-        <text class="d-t" x="100" y="95">Lead</text><text class="d-s" x="100" y="110">owns the goal</text>
+        <rect class="d-lead" x="54" y="76" width="170" height="44" rx="10"/>
+        <text class="d-t" x="139" y="95" text-anchor="middle">First conversation</text><text class="d-s" x="139" y="110" text-anchor="middle">prompted to pursue the aim</text>
         <path class="d-ln" d="M139 120V144H60V166" marker-end="url(#ah)"/><path class="d-ln" d="M139 120V166" marker-end="url(#ah)"/><path class="d-ln" d="M139 144H218V166" marker-end="url(#ah)"/>
-        <rect class="d-box" x="26" y="168" width="68" height="30" rx="8"/><text class="d-l" x="60" y="187" text-anchor="middle">worker</text>
-        <rect class="d-box" x="105" y="168" width="68" height="30" rx="8"/><text class="d-l" x="139" y="187" text-anchor="middle">worker</text>
-        <rect class="d-box" x="184" y="168" width="68" height="30" rx="8"/><text class="d-l" x="218" y="187" text-anchor="middle">worker</text>
-        <path d="M214 98H284" fill="none" stroke="#f2b866" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahr)"/>
-        <text class="d-s" x="240" y="91" text-anchor="middle" style="fill:#f2b866">writes</text>
+        <rect class="d-box" x="26" y="168" width="68" height="30" rx="8"/><text class="d-l" x="60" y="187" text-anchor="middle">child</text>
+        <rect class="d-box" x="105" y="168" width="68" height="30" rx="8"/><text class="d-l" x="139" y="187" text-anchor="middle">child</text>
+        <rect class="d-box" x="184" y="168" width="68" height="30" rx="8"/><text class="d-l" x="218" y="187" text-anchor="middle">child</text>
+        <path d="M224 98H284" fill="none" stroke="#f2b866" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#ahr)"/>
+        <text class="d-s" x="254" y="91" text-anchor="middle" style="fill:#f2b866">writes</text>
         <rect class="d-doc" x="288" y="76" width="38" height="46" rx="5"/><path class="d-docl" d="M295 88h24M295 96h24M295 104h15"/>
         <text class="d-s" x="307" y="137" text-anchor="middle" style="fill:#f2b866">status</text>
       </svg>
-      <h3>One lead per goal</h3>
-      <p>Each goal has a main conversation that starts workers and keeps the status current. Ten goals, ten leads, and you visit them one at a time.</p>
+      <h3>One space per aim</h3>
+      <p>The space's first conversation starts children in the same space and keeps the status current, because its prompt says so. Ten aims, ten spaces, and you visit them one at a time.</p>
     </div>
     <div class="card">
-      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to a chief of staff conversation that reads and commands three leads, each in its own space. You can still go to a lead directly.">
+      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to a chief of staff, an ordinary conversation whose prompt tells it to read and command the conversations in three other spaces. You can still go to a space directly.">
         <rect class="d-you" x="142" y="6" width="56" height="24" rx="12"/><text class="d-yt" x="170" y="22" text-anchor="middle">You</text>
         <path class="d-ln" d="M170 30V50" marker-end="url(#ah)"/>
-        <rect class="d-cos" x="95" y="52" width="150" height="44" rx="10"/><text class="d-t" x="170" y="71" text-anchor="middle">Chief of staff</text><text class="d-s" x="170" y="86" text-anchor="middle">lives for months</text>
+        <rect class="d-cos" x="95" y="52" width="150" height="44" rx="10"/><text class="d-t" x="170" y="71" text-anchor="middle">Chief of staff</text><text class="d-s" x="170" y="86" text-anchor="middle">a prompt, nothing more</text>
         <path class="d-dash" d="M170 96V128H58V148" marker-end="url(#ahh)"/><path class="d-dash" d="M170 128V148" marker-end="url(#ahh)"/><path class="d-dash" d="M170 128H270V148" marker-end="url(#ahh)"/>
         <text class="d-s" x="112" y="121" text-anchor="middle" style="fill:#4fd1b5">reads status</text><text class="d-s" x="224" y="121" text-anchor="middle" style="fill:#4fd1b5">sends commands</text>
         <path class="d-faint" d="M198 18H306V148" marker-end="url(#ahf)"/><text class="d-s" x="300" y="34" text-anchor="end">or go direct</text>
-        <g><rect class="d-space" x="10" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="20" y="166" width="76" height="32" rx="8"/><circle cx="36" cy="182" r="6" fill="none" stroke="#8b9bff" stroke-width="2"/><circle cx="36" cy="182" r="2.2" fill="#8b9bff"/><text class="d-t" x="50" y="186">Lead</text></g>
-        <g><rect class="d-space" x="122" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="132" y="166" width="76" height="32" rx="8"/><circle cx="148" cy="182" r="6" fill="none" stroke="#8b9bff" stroke-width="2"/><circle cx="148" cy="182" r="2.2" fill="#8b9bff"/><text class="d-t" x="162" y="186">Lead</text></g>
-        <g><rect class="d-space" x="234" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="244" y="166" width="76" height="32" rx="8"/><circle cx="260" cy="182" r="6" fill="none" stroke="#8b9bff" stroke-width="2"/><circle cx="260" cy="182" r="2.2" fill="#8b9bff"/><text class="d-t" x="274" y="186">Lead</text></g>
+        <g><rect class="d-space" x="10" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="20" y="166" width="76" height="32" rx="8"/><text class="d-l" x="58" y="186" text-anchor="middle">a space</text></g>
+        <g><rect class="d-space" x="122" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="132" y="166" width="76" height="32" rx="8"/><text class="d-l" x="170" y="186" text-anchor="middle">a space</text></g>
+        <g><rect class="d-space" x="234" y="150" width="96" height="66" rx="12"/><rect class="d-lead" x="244" y="166" width="76" height="32" rx="8"/><text class="d-l" x="282" y="186" text-anchor="middle">a space</text></g>
       </svg>
-      <h3>A chief of staff over the leads</h3>
-      <p>One conversation that outlives the goals. It knows what every lead is doing, gives you their status, and passes your commands on. herdr already lets it peek and talk.</p>
+      <h3>A chief of staff over the spaces</h3>
+      <p>An ordinary conversation that outlives the aims. Its prompt tells it to watch the others, give you their status and pass your commands on. herdr already lets it peek and talk. aimeros shows it like any other conversation.</p>
     </div>
     <div class="card">
-      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to a single short conversation with no goal and no workers. It opens at 14:02 and closes at 14:40.">
+      <svg viewBox="0 0 340 232" role="img" aria-label="You talk to a single short conversation in a space with no aim. It opens at 14:02 and closes at 14:40.">
         <rect class="d-you" x="142" y="6" width="56" height="24" rx="12"/><text class="d-yt" x="170" y="22" text-anchor="middle">You</text>
         <path class="d-ln" d="M170 30V70" marker-end="url(#ah)"/>
-        <rect class="d-space" x="60" y="56" width="220" height="92" rx="14"/><text class="d-s" x="72" y="140">a space with no goal</text>
-        <rect class="d-box" x="85" y="72" width="170" height="46" rx="10"/><text class="d-t" x="170" y="92" text-anchor="middle">A quick conversation</text><text class="d-s" x="170" y="107" text-anchor="middle">no goal, no workers</text>
+        <rect class="d-space" x="60" y="56" width="220" height="92" rx="14"/><text class="d-s" x="72" y="140">a space with no aim</text>
+        <rect class="d-box" x="85" y="72" width="170" height="46" rx="10"/><text class="d-t" x="170" y="92" text-anchor="middle">A quick conversation</text><text class="d-s" x="170" y="107" text-anchor="middle">no aim, no children</text>
         <path class="d-faint" d="M85 186H255M85 180v12M255 180v12"/>
         <text class="d-s" x="85" y="208" text-anchor="middle">opened 14:02</text><text class="d-s" x="255" y="208" text-anchor="middle">closed 14:40</text>
       </svg>
       <h3>Ephemeral</h3>
-      <p>Ask, get the answer, close it. No goal and no status. It may still open a tab or two while it lasts.</p>
+      <p>Ask, get the answer, close it. The aim line stays empty and nobody writes a status. It may still open a pane or two while it lasts.</p>
     </div>
   </div>
   <div class="card life">
     <h3>How long a conversation lives</h3>
-    <div class="row"><span>Ephemeral</span><div class="bar"><i style="width:5%"></i></div><span>hours</span></div>
-    <div class="row"><span>Lead on a goal</span><div class="bar"><i style="width:34%"></i></div><span>weeks</span></div>
-    <div class="row"><span>Chief of staff</span><div class="bar"><i style="width:72%"></i></div><span>months</span></div>
-    <div class="row bc"><span>Bridge Commander lieutenant</span><div class="bar"><i style="width:100%"></i></div><span>no end</span></div>
+    <div class="row"><span>Ephemeral</span><div class="bar"><i style="width:6%"></i></div><span>hours</span></div>
+    <div class="row"><span>In a space with an aim</span><div class="bar"><i style="width:42%"></i></div><span>weeks</span></div>
+    <div class="row"><span>Chief of staff</span><div class="bar"><i style="width:100%"></i></div><span>months</span></div>
   </div>
-  <p class="small" style="margin-top:12px">In all of them aimeros sees the same few things: conversations grouped in spaces, a goal on some spaces, tabs open beside some conversations. Who commands whom is herdr's ability and your repo's process.</p>
+  <p class="small" style="margin-top:12px">In all of them aimeros sees the same few things: conversations grouped in spaces, which one started which, an aim line on some spaces, and the panes open in each. Who commands whom is herdr's ability and your prompts.</p>
 </section>
 
 <section>
   <p class="eyebrow">5 · What you watch</p>
-  <h2>The big picture over work in progress</h2>
-  <p class="intro">Bridge Commander works hard to show every worker's progress. You found that this matters less than <q>the big picture</q>. A status artifact that the agent writes and keeps current shows it better than a kanban, because each goal gets the page it needs.</p>
+  <h2>The big picture, written by the agent</h2>
+  <p class="intro">You found that <q>the big picture</q> matters more than every worker's progress. So aimeros counts nothing. It holds one line, and where the work stands is a status artifact the agent writes and keeps current in your repo. aimeros shows that file in a pane and doesn't read it.</p>
   <div class="versus">
     <div class="card">
-      <h3>A kanban shows every card</h3>
-      <div class="kan"><div><b>Backlog</b><i></i><i></i><i></i></div><div><b>Working</b><i class="a"></i><i class="a"></i></div><div><b>Review</b><i></i></div><div><b>Done</b><i class="g"></i><i class="g"></i><i class="g"></i><i class="g"></i></div></div>
+      <span class="own aim">aimeros</span>
+      <h3>Holds one line, or none</h3>
+      <div class="holds">
+        <span class="aimpill"><svg><use href="#eye"/></svg>Export 50k images in under 30 s</span>
+        <span class="aimpill none"><svg><use href="#eye"/></svg>Add an aim</span>
+        <span class="small"><s>steps</s> &nbsp; <s>progress ring</s> &nbsp; <s>2 of 5</s></span>
+      </div>
     </div>
     <div class="card">
-      <h3>A status artifact shows where the goal stands</h3>
+      <span class="own repo">your repo</span>
+      <h3>The agent writes where the work stands</h3>
       <div class="stat"><p class="hl">52 s. The target is 30 s.</p><div class="srow"><i class="ok"></i><span>Stream the zip</span><span>ready for you</span></div><div class="srow"><i class="wn"></i><span>50k benchmark</span><span>needs your call</span></div></div>
     </div>
   </div>
-  <div class="cmp">
-    <div class="r"><div></div><div>Bridge Commander</div><div>Goal-oriented, as in dm-brain</div></div>
-    <div class="r"><div>Main conversation</div><div><b>Lieutenant.</b> A person's name and an avatar. Lives very long.</div><div><b>Lead.</b> The goal's main conversation. Lives for weeks.</div></div>
-    <div class="r"><div>A piece of work</div><div><b>Card</b> on the board.</div><div><b>Worker</b> the lead starts.</div></div>
-    <div class="r"><div>What you watch</div><div><b>Kanban.</b> Work in progress.</div><div><b>Status artifact.</b> The big picture, written case by case.</div></div>
-    <div class="r"><div>Memory</div><div>The lieutenant's own, personified and long-lived.</div><div>The goal's, in files in the repo.</div></div>
-  </div>
-  <p class="small" style="margin-top:12px">The right column is how you work in dm-brain today, with one markdown page per objective and maybe HTML later. aimeros fits that well and doesn't require it. Someone else may find a better way.</p>
+  <p class="small">This is how you work in dm-brain today, with one markdown page per objective and maybe HTML later. Each aim gets the page it needs. aimeros fits that well and doesn't require it.</p>
 </section>
 
 <section>
   <p class="eyebrow">6 · The map</p>
   <h2>What is stored where</h2>
+  <p class="intro">aimeros runs on the computer, and herdr's terminals sit in many repos. So aimeros keeps its state in its own backend on the machine and never in a repo. It starts as JSONL.</p>
+  <div class="machine">
+    <b>On this machine</b>
+    <div class="boxes">
+      <div class="mbox herdr"><h3>herdr</h3><p>Spaces, tabs, terminals and conversations, with their names and their order. When you rename or reorder one of these in aimeros, aimeros writes the change to herdr.</p></div>
+      <div class="mbox aim"><h3>aimeros backend</h3><p>The aim line, the panes and the themes.</p><pre>{"space":"export","aim":"Export 50k images in under 30 s"}
+{"space":"export","panes":["docs/aim/status.html","docs/aim/plan.md"]}
+{"space":"review","theme":"dracula"}
+{"theme":"nord"}</pre><p class="small" style="margin-top:6px">A sketch of the log. The fields are not designed yet.</p></div>
+      <div class="mbox repo"><h3>Your repos</h3><p>The work and how you run it: status artifacts, playbooks, prompts.</p><span class="never">no aimeros state here</span></div>
+    </div>
+  </div>
   <div class="key"><span><i class="own herdr">herdr</i></span><span><i class="own aim">aimeros</i></span><span><i class="own repo">your repo</i></span><span><i class="own har">agent's harness</i> Claude Code, Codex and the like</span></div>
   <div class="store">
     <div class="r g">Running things</div>
     <div class="r"><div class="n">Terminal</div><div class="o"><span class="own herdr">herdr</span></div><div class="d">A program that stays alive, on this machine or another.</div></div>
-    <div class="r"><div class="n">Conversation</div><div class="o"><span class="own herdr">herdr</span><span class="own har">harness</span></div><div class="d">herdr keeps the agent's session alive. The harness keeps the transcript.</div></div>
+    <div class="r"><div class="n">Conversation</div><div class="o"><span class="own herdr">herdr</span><span class="own har">harness</span></div><div class="d">herdr keeps the agent's session alive and knows which conversation started which. The harness keeps the transcript.</div></div>
     <div class="r"><div class="n">Space and its tabs of terminals</div><div class="o"><span class="own herdr">herdr</span></div><div class="d">The grouping. aimeros attaches to it and never copies it.</div></div>
+    <div class="r"><div class="n">Names and order of all three</div><div class="o"><span class="own herdr">herdr</span></div><div class="d">You rename and reorder them in aimeros. The change is written to herdr and lives there.</div></div>
     <div class="r g">What aimeros adds to a space</div>
-    <div class="r"><div class="n">Goal</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">What the space is for. The goal's full story stays in the repo.</div></div>
-    <div class="r"><div class="n">Tab set</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">Which repo files and URLs are open beside the chat.</div></div>
-    <div class="r"><div class="n">Your customisations</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">Whatever you set on a space.</div></div>
+    <div class="r"><div class="n">Aim line</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">One optional line. The aim's full story stays in the repo.</div></div>
+    <div class="r"><div class="n">Panes</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">Which repo files and URLs are open in the space, their names and their order.</div></div>
+    <div class="r"><div class="n">Themes</div><div class="o"><span class="own aim">aimeros</span></div><div class="d">One global theme, and an optional one per space.</div></div>
     <div class="r g">The work itself</div>
-    <div class="r"><div class="n">Status artifact</div><div class="o"><span class="own repo">your repo</span></div><div class="d">A file the agent writes and keeps current. aimeros shows it in a tab.</div></div>
-    <div class="r"><div class="n">Agent memory</div><div class="o"><span class="own repo">your repo</span><span class="own har">harness</span></div><div class="d">In goal-oriented work the memory is the goal's files. The harness keeps anything the agent remembers on its own.</div></div>
-    <div class="r"><div class="n">Process knowledge</div><div class="o"><span class="own repo">your repo</span></div><div class="d">Playbooks, conversation roles, how a lead briefs a worker.</div></div>
+    <div class="r"><div class="n">Status artifact</div><div class="o"><span class="own repo">your repo</span></div><div class="d">A file the agent writes and keeps current. aimeros shows it in a pane.</div></div>
+    <div class="r"><div class="n">Agent memory</div><div class="o"><span class="own repo">your repo</span><span class="own har">harness</span></div><div class="d">In aim-oriented work the memory is the aim's files. The harness keeps anything the agent remembers on its own.</div></div>
+    <div class="r"><div class="n">Process knowledge</div><div class="o"><span class="own repo">your repo</span></div><div class="d">Playbooks and prompts. If a conversation acts as a lead or a chief of staff, a prompt here made it one.</div></div>
     <div class="r g">How agents learn the tools</div>
     <div class="r"><div class="n">The aimeros skill and CLI</div><div class="o"><span class="own aim">aimeros</span><span class="own har">harness</span></div><div class="d">aimeros ships them. The harness loads the skill.</div></div>
     <div class="r"><div class="n">How to drive other terminals</div><div class="o"><span class="own herdr">herdr</span></div><div class="d">herdr's own skill. aimeros adds nothing to it.</div></div>
   </div>
 </section>
 
-<section>
-  <p class="eyebrow">7 · For you to answer</p>
-  <h2>Open questions</h2>
-  <p class="intro">Your text leaves these open. A short answer to each settles the spec.</p>
-  <ol class="qs">
-    <li><b>Goal or aim?</b>Your text says "objetivo" and the mockups say "aim". Which word does the product use? The same goes for "tab". herdr has tabs of terminals and aimeros has tabs of artifacts.</li>
-    <li><b>What is a goal inside aimeros?</b>One line of text, a pointer to a file in your repo, or also steps and progress like the ring in the mockups? If it has steps, who writes them?</li>
-    <li><b>Does every space have exactly one goal?</b>Can a space have none, for an ephemeral chat? Can one goal spread over several spaces?</li>
-    <li><b>Do artifact tabs belong to the space or to each conversation?</b>Your text says both. The mockups give each goal one tab set.</li>
-    <li><b>Where does the chief of staff live?</b>In a space of its own with no goal, or above the spaces? Does aimeros show it differently from a lead?</li>
-    <li><b>Does aimeros know roles?</b>Lead, worker, "this tab is the status". Or does it only show what herdr reports and which tabs are open, and leave the meaning to the repo?</li>
-    <li><b>How far can an agent drive your screen?</b>It can open tabs and read which ones are open. Can it also switch or close the tab you are looking at?</li>
-    <li><b>What counts as a customisation?</b>Past the goal and the tabs, do you mean names, order, pins, layout?</li>
-    <li><b>Does aimeros's state stay on the machine or travel with the repo?</b>That decides whether a space reopens the same way on another computer.</li>
-    <li><b>What happens to Bridge Commander?</b>Does aimeros replace it for you, or is a lieutenant one more long-lived conversation inside aimeros?</li>
-  </ol>
+<section id="decided">
+  <p class="eyebrow">7 · Your ten answers</p>
+  <h2>Decided</h2>
+  <p class="intro">The ten open questions, closed. The page above already follows them.</p>
+  <div class="dec">
+    <div class="rule">
+      <span class="no">1</span>
+      <h3>It is an aim, and artifacts open in panes</h3>
+      <p>The product says aim, never goal. An artifact beside the chat is a pane. Tab stays herdr's word, for terminals.</p>
+      <div class="viz"><span class="w x">goal</span><span class="arr">→</span><span class="w a">aim</span><span class="brk"></span><span class="w x">artifact tab</span><span class="arr">→</span><span class="w a">pane</span><span class="brk"></span><span class="w h">tab</span><span class="small">herdr's, for terminals</span></div>
+    </div>
+    <div class="rule">
+      <span class="no">2</span>
+      <h3>An aim is one optional line</h3>
+      <p>It can stay visible. No steps and no progress anywhere in the UI. You can also edit a space's title and the titles of its tabs.</p>
+      <div class="viz"><span class="aimpill"><svg><use href="#eye"/></svg>Export 50k images in under 30 s</span><span class="brk"></span><span class="w x">steps</span><span class="w x">progress</span></div>
+    </div>
+    <div class="rule">
+      <span class="no">3</span>
+      <h3>One space, one aim</h3>
+      <p>A space is where you focus on one problem. Agents started in it spawn their child conversations there. No second space for the same problem.</p>
+      <div class="viz"><div class="spacebox"><span class="aimpill" style="font-size:13px;padding:4px 10px 4px 8px"><svg><use href="#eye"/></svg>one aim</span><div class="crow"><i class="wk"></i><b>conversation</b></div><div class="crow k"><i class="ok"></i>child, same space</div><div class="crow k"><i class="wk"></i>child, same space</div></div></div>
+    </div>
+    <div class="rule">
+      <span class="no">4</span>
+      <h3>Panes belong to the space</h3>
+      <p>Not to a conversation. Switch to a child conversation and the open panes stay exactly as they were.</p>
+      <div class="viz"><div class="cv"><span>Faster export</span><span class="on">Stream the zip</span><span>50k benchmark</span></div><div class="pstrip"><span class="on">📊 status</span><span>plan.md</span><span>PR 482</span></div></div>
+    </div>
+    <div class="rule">
+      <span class="no">5</span>
+      <h3>The chief of staff is a prompt</h3>
+      <p>aimeros doesn't know it exists. It is an ordinary conversation, and what makes it chief of staff is a prompt telling it to watch the others.</p>
+      <div class="viz"><div class="crow" style="flex:none"><i class="wk"></i><b>any conversation</b></div><span class="arr">+</span><div class="prompt">"Watch the other spaces. Tell me what needs me."</div></div>
+    </div>
+    <div class="rule">
+      <span class="no">6</span>
+      <h3>No roles</h3>
+      <p>aimeros shows what herdr reports and which panes are open. What any of it means lives in your prompts and your repo.</p>
+      <div class="viz"><span class="w x">lead</span><span class="w x">worker</span><span class="w x">status pane</span><span class="brk"></span><span class="w h">conversations</span><span class="w h">parent and child</span><span class="w a">open panes</span></div>
+    </div>
+    <div class="rule wide split">
+      <span class="no">7</span>
+      <div><h3>Agents drive the panes</h3>
+      <p>Maximum freedom. An agent can open a pane, switch the one you are looking at, and close one.</p></div>
+      <div class="viz"><span class="w a">open</span><span class="w a">switch</span><span class="w a">close</span><div class="pstrip" style="flex-basis:100%"><span>status</span><span class="on">plan.md</span><span>PR 482</span></div></div>
+    </div>
+    <div class="rule wide">
+      <span class="no">8</span>
+      <h3>Rename, reorder and recolour everything</h3>
+      <p>Names take emoji. Whoever owns a thing stores its name and order. Settings has an appearance area with many colour themes, the well-known ones, colour only. There is one global theme and an optional theme per space, and the space list shows each space in its own, so colour tells you where you are.</p>
+      <div class="cust">
+        <div>
+          <h4>Rename and reorder</h4>
+          <div class="ren"><span class="f">Export</span><span class="arr">→</span><span class="f ed">🚀 Ship it</span></div>
+          <div class="to"><span class="w h">spaces</span><span class="w h">tabs</span><span class="w h">conversations</span></div>
+          <div class="to">written to herdr, and they live there</div>
+          <div class="to" style="margin-top:10px"><span class="w a">aim line</span><span class="w a">panes</span><span class="w a">themes</span></div>
+          <div class="to" style="margin:0">kept in aimeros</div>
+        </div>
+        <div>
+          <h4>Themes in Settings</h4>
+          <div class="swatches"><span class="sw th-dra">Dracula</span><span class="sw th-nord">Nord</span><span class="sw th-tokyo">Tokyo Night</span><span class="sw th-gruv">Gruvbox</span><span class="sw th-mono">Monokai</span><span class="sw th-sol">Solarized Light</span><span class="sw th-gh">GitHub Light</span><span class="sw th-aim">and more</span></div>
+        </div>
+        <div>
+          <h4>The space list, each in its theme</h4>
+          <div class="slist">
+            <div class="srw th-nord"><span class="tile th-nord">📦</span>Export<small>global · Nord</small></div>
+            <div class="srw th-dra"><span class="tile th-dra">⌨️</span>Review<small>its own · Dracula</small></div>
+            <div class="srw th-sol"><span class="tile th-sol">🌙</span>Soak<small>its own · Solarized Light</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rule">
+      <span class="no">9</span>
+      <h3>State stays on the machine</h3>
+      <p>In aimeros's own backend, never in a repo. aimeros runs on the computer and herdr's terminals sit in many repos. JSONL to start.</p>
+      <div class="viz"><span class="w a">aimeros backend · JSONL</span><span class="brk"></span><span class="w x">in a repo</span></div>
+    </div>
+    <div class="rule foot">
+      <span class="no">10</span>
+      <h3>Bridge Commander is not a design input</h3>
+      <p>It did its job as the way into this style of work. You expect to use it less and aimeros more.</p>
+    </div>
+  </div>
 </section>
 
 <footer>
-  Today aimeros is the window: terminals, chat, attachments and <code>aimeros say</code>. The goal, the tabs and the agent CLI are the layer this page describes. Layout from <a href="https://pure-castle-8x3m.here.now/">mockup option C</a>. MNC-349.
+  Today aimeros is the window: terminals, chat, attachments and <code>aimeros say</code>. The aim line, the panes, the themes and the agent CLI are the layer this page describes. Layout from <a href="https://pure-castle-8x3m.here.now/">mockup option C</a>. MNC-349, answers folded in under MNC-352.
 </footer>
 </div>
 </body>

@@ -8,30 +8,25 @@
 <title>aimeros</title>
 <link rel="stylesheet" href="base.css">
 <style>
-  /* Option C: the artifact is the stage, the chat is its companion. Aims sit on a thin rail;
-     the aim itself, with its conversation tree, is a card on top of the chat. */
+  /* Option C: the pane is the stage, the chat is its companion. Spaces sit on a thin rail, each a
+     tile in its own theme; the space, its aim line and its conversation tree are a card on top of the chat. */
   :root { --split: 39%; }
   #app { height: 100dvh; display: flex; }
   #rail { width: 64px; flex: none; background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0 10px; }
   #rail .logo { width: 28px; height: 28px; margin-bottom: 10px; }
-  /* the same ring-and-name button on the desktop rail and in the phone's top bar */
-  .rings .aimrow { flex-direction: column; gap: 3px; width: 54px; padding: 7px 0 5px; border-radius: 12px; position: relative; }
-  .rings .aimrow .grow { display: none; }
-  .rings .aimrow .ak { display: block; font-size: 10.5px; font-weight: 600; color: var(--fg-3); }
-  .rings .aimrow.blocked .ak { color: var(--warn); }
-  .rings .aimrow.cur { background: var(--surface-2); } .rings .aimrow.cur .ak { color: var(--fg); }
-  #rail .aimrow.cur::before { content: ""; position: absolute; left: -5px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--acc); }
+  /* the same tile-and-name button on the desktop rail and in the phone's top bar */
+  #rail .tilebtn.cur::before { content: ""; position: absolute; left: -5px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--acc); }
   #split { flex: 1; min-width: 0; display: flex; }
   .art { flex: 1; }
   .chat { flex: 0 0 var(--split); background: var(--bg); }
-  .aimcard { flex: none; margin: 10px 10px 0; border: 1px solid var(--line-2); border-radius: 16px; background: linear-gradient(180deg, rgba(139,155,255,.09), var(--surface) 64px); }
-  .achead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 10px 10px 14px; text-align: left; }
+  .aimcard { flex: none; margin: 10px 10px 0; border: 1px solid var(--line-2); border-radius: 16px; background: linear-gradient(180deg, var(--acc-soft), var(--surface) 64px); }
+  .achead { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 10px 12px 14px; text-align: left; cursor: pointer; }
   .achead .t { font-weight: 650; font-size: 16px; letter-spacing: -.015em; line-height: 1.25; }
-  .achead .n { display: block; font-size: 12.5px; color: var(--fg-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .achead .n { display: block; font-size: 13px; color: var(--fg-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .achead .grow > * { max-width: 100%; }
   .pconv { display: none; color: var(--fg-2); font-weight: 600; }
   .achead .cv { color: var(--fg-3); display: grid; transition: transform .2s var(--ease); } .achead .cv svg { width: 16px; height: 16px; }
   .aimcard.open .achead .cv { transform: rotate(180deg); }
-  .aimcard > .steps { margin: 0 14px 12px; }
   .acbody { display: none; padding: 0 6px 6px; border-top: 1px solid var(--line); }
   .aimcard.open .acbody { display: block; }
   .acbody .kids { margin: 6px 0 0 4px; border-left: 0; padding-left: 0; }
@@ -54,11 +49,12 @@
     #rail { display: none; }
     #app { flex-direction: column; }
     #topbar { display: flex; align-items: center; gap: 4px; height: 52px; flex: none; padding: 0 4px 0 6px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
-    /* the rail, laid flat: every aim's ring stays on screen at all three sheet heights */
-    #aimtabs { display: flex; gap: 2px; flex: none; max-width: 46vw; overflow-x: auto; scrollbar-width: none; } #aimtabs::-webkit-scrollbar { display: none; }
-    #aimtabs .aimrow { flex: none; width: 44px; height: 46px; gap: 1px; padding: 4px 0 2px; border-radius: 10px; }
-    #aimtabs .aimrow .ak { font-size: 10px; line-height: 1.2; }
-    #aimtabs .aimrow.cur::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px; background: var(--acc); }
+    /* the rail, laid flat: every space's tile stays on screen at all three sheet heights */
+    #aimtabs { display: flex; gap: 2px; flex: none; max-width: 40vw; overflow-x: auto; scrollbar-width: none; } #aimtabs::-webkit-scrollbar { display: none; }
+    #aimtabs .tilebtn { flex: none; width: 44px; height: 46px; gap: 1px; padding: 4px 0 2px; border-radius: 10px; }
+    #aimtabs .tilebtn .ak { font-size: 10px; line-height: 1.2; max-width: 42px; }
+    #topbar .ib { width: 38px; }
+    #aimtabs .tilebtn.cur::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px; background: var(--acc); }
     #tabsw { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 38px; margin: 0 2px 0 6px; padding: 0 10px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line-2); font-size: 14.5px; }
     #tabsw .ti { width: 16px; height: 16px; display: grid; flex: none; } #tabsw .ti svg, #tabsw .ti img { width: 16px; height: 16px; } #tabsw .ti.html { color: var(--acc); }
     #tabsw .tt { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -97,31 +93,32 @@
 <div id="app">
   <nav id="rail">
     <span data-logo></span>
-    <div class="rings" data-aims="30" style="display:contents"></div>
-    <button class="ib sm" aria-label="New aim" data-icon="plus"></button>
+    <div class="rings" data-spaces="tiles" data-size="34" style="display:contents"></div>
+    <button class="ib sm" aria-label="New space" data-icon="plus"></button>
     <span class="grow"></span>
     <button class="ib sm" aria-label="Shells" data-icon="term"></button>
+    <button class="ib sm" data-settings aria-label="Settings" data-icon="sliders"></button>
     <span class="conn" style="margin:8px 0 4px"></span>
   </nav>
   <header id="topbar">
-    <div class="rings" id="aimtabs" data-aims="24"></div>
-    <button id="tabsw" data-sheet="tabsheet" aria-label="Artifacts"><span data-tab-icon></span><span class="tt" data-tab-title></span><span class="cnt" data-tab-count></span></button>
-    <button class="ib" data-add aria-label="Add artifact" data-icon="plus"></button>
+    <div class="rings" id="aimtabs" data-spaces="tiles" data-size="26"></div>
+    <button id="tabsw" data-sheet="tabsheet" aria-label="Panes"><span data-pane-icon></span><span class="tt" data-pane-title></span><span class="cnt" data-pane-count></span></button>
+    <button class="ib" data-add aria-label="Add a pane" data-icon="plus"></button>
+    <button class="ib" data-settings aria-label="Settings" data-icon="sliders"></button>
   </header>
 
   <main id="split">
     <section class="art">
-      <div class="tabbar"><div class="tabs" data-tabs role="tablist"></div><button class="ib sm" data-add aria-label="Add artifact" data-icon="plus"></button></div>
+      <div class="tabbar"><div class="tabs" data-tabs role="tablist"></div><button class="ib sm" data-add aria-label="Add a pane" data-icon="plus"></button></div>
       <div class="addr" data-addr></div>
       <div class="view" id="view"></div>
     </section>
     <div class="divider" data-divider="chat-right"></div>
     <section class="chat" id="chatsheet">
       <div class="grabz" id="grab"></div>
-      <button id="peek"><span data-conv-icon></span><span class="pm"><span class="pt"><b data-conv-title></b><span data-aim-status></span></span><span class="pl" data-conv-last></span></span><span data-icon="chevup" style="display:grid"></span></button>
+      <button id="peek"><span data-conv-icon></span><span class="pm"><span class="pt"><b data-conv-title></b><span data-space-status></span></span><span class="pl" data-conv-last></span></span><span data-icon="chevup" style="display:grid"></span></button>
       <div class="aimcard open" id="aimcard">
-        <button class="achead" id="achead"><span data-aim-ring="36" style="display:grid"></span><span class="grow"><span class="t" data-aim-title style="display:block"></span><span class="n"><span class="pconv"><span data-conv-title></span> · </span><span data-aim-note></span></span></span><span data-aim-status></span><span class="cv" data-icon="chevdown"></span></button>
-        <div class="steps bars" data-aim-steps></div>
+        <div class="achead" id="achead" role="button" tabindex="0" aria-label="Conversations"><span data-space-tile="36" style="display:grid"></span><span class="grow"><span class="t" data-space-name style="display:block"></span><span class="n"><span class="pconv"><span data-conv-title></span> · </span><span data-aim-line></span></span></span><span data-space-status></span><span class="cv" data-icon="chevdown"></span></div>
         <div class="acbody"><div class="tree" data-tree="kids"></div></div>
       </div>
       <div class="convbar"><span data-conv-icon></span><span class="ttl" data-conv-title></span><span class="subt" data-conv-sub></span><span class="grow"></span><button class="ib sm boxed" aria-label="Terminal" data-icon="term"></button><button class="ib sm" aria-label="More" data-icon="dots"></button></div>
@@ -133,7 +130,7 @@
 
 <div class="msheet" id="tabsheet" hidden>
   <div class="grab"></div>
-  <div class="mh"><span class="grow">Artifacts</span><button class="ib sm" data-dismiss aria-label="Close" data-icon="x"></button></div>
+  <div class="mh"><span class="grow">Panes</span><button class="ib sm" data-dismiss aria-label="Close" data-icon="x"></button></div>
   <div class="mb"><div class="tabs" data-tabs role="tablist"></div><button class="addrow" data-add><span data-icon="plus" style="display:grid"></span>Add a repo file or URL</button></div>
 </div>
 
@@ -144,11 +141,13 @@
   // at half the artifact ends where the sheet begins, so its content (a blocked-site card, say) is never under the chat
   function detent(d) { document.body.dataset.d = d; chat.style.setProperty('--sheet', H()[d] + 'px'); $('#split').style.setProperty('--peek', (d === 'half' ? H().half : 84) + 'px'); if (d !== 'peek') { const s = $('.scroller'); requestAnimationFrame(() => (s.scrollTop = s.scrollHeight)); } }
   AM.init({
-    // on the phone, picking or opening an artifact gets the chat out of its way
-    tab: (id, why) => { if (!AM.isPhone()) return; if (why === 'tab') AM.closeOverlays(); if (why !== 'close') detent(why === 'tab' && document.body.dataset.d === 'half' ? 'half' : 'peek'); },
+    // on the phone, picking or opening a pane gets the chat out of its way, unless an agent did it
+    pane: (id, why) => { if (!AM.isPhone() || why === 'agent') return; if (why === 'tab') AM.closeOverlays(); if (why !== 'close') detent(why === 'tab' && document.body.dataset.d === 'half' ? 'half' : 'peek'); },
     conv: () => { if (AM.isPhone()) $('#aimcard').classList.remove('open'); },
+    // the first click of a double-click on the card's head folded or unfolded it: put it back
+    rename: (el, how) => { if (how === 'dbl' && el.closest('#achead')) $('#aimcard').classList.toggle('open'); },
   });
-  $('#achead').onclick = () => $('#aimcard').classList.toggle('open');
+  $('#achead').onclick = (e) => { if (!e.target.closest('.editing, [data-aim-line].empty')) $('#aimcard').classList.toggle('open'); };
   $('#peek').onclick = () => detent('half');
   // drag the handle between detents; a tap steps peek > half > full > peek
   const grab = $('#grab');
