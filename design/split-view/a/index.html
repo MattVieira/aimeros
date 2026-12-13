@@ -73,7 +73,7 @@
         <button class="ib sm boxed desk" aria-label="Terminal" data-icon="term"></button>
         <button class="ib sm desk" aria-label="More" data-icon="dots"></button>
       </header>
-      <div class="aimstrip"><span data-aim-ring="20"></span><span class="t" data-aim-title></span><div class="steps bars" data-aim-steps></div><span class="n">2 of 5</span></div>
+      <div class="aimstrip"><span data-aim-ring="20"></span><span class="t" data-aim-title></span><div class="steps bars" data-aim-steps></div><span class="n" data-aim-count></span></div>
       <div class="scroller"><div class="col"><div id="msgs"></div><div id="working"><span class="pulse"><i></i><i></i><i></i></span><span class="wtxt">Working</span><time>4:12</time></div></div></div>
       <div class="dock" data-composer></div>
     </section>
@@ -90,7 +90,7 @@
   const mode = (m) => { document.body.dataset.m = m; document.querySelectorAll('.mseg button').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); };
   const drawer = (on) => document.body.classList.toggle('drawer', on);
   // On the phone, opening an artifact from a chat link or the picker takes you to it.
-  AM.init({ tab: (id, why) => { if (AM.isPhone() && (why === 'link' || why === 'add')) mode('art'); }, conv: () => { drawer(false); mode('chat'); } });
+  AM.init({ tab: (id, why) => { if (AM.isPhone() && (why === 'link' || why === 'add')) mode('art'); }, conv: () => { drawer(false); mode('chat'); }, aim: () => { drawer(false); mode('chat'); } });
   document.querySelector('.mseg').onclick = (e) => { const b = e.target.closest('button'); if (b) mode(b.dataset.m); };
   document.getElementById('hamb').onclick = () => drawer(true);
   document.getElementById('sscrim').onclick = document.getElementById('dclose').onclick = () => drawer(false);

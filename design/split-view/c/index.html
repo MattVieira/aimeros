@@ -14,10 +14,12 @@
   #app { height: 100dvh; display: flex; }
   #rail { width: 64px; flex: none; background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0 10px; }
   #rail .logo { width: 28px; height: 28px; margin-bottom: 10px; }
-  #rail .aimrow { flex-direction: column; gap: 3px; width: 54px; padding: 7px 0 5px; border-radius: 12px; position: relative; }
-  #rail .aimrow .grow { display: none; }
-  #rail .aimrow .ak { display: block; font-size: 10.5px; font-weight: 600; color: var(--fg-3); }
-  #rail .aimrow.cur { background: var(--surface-2); } #rail .aimrow.cur .ak { color: var(--fg); }
+  /* the same ring-and-name button on the desktop rail and in the phone's top bar */
+  .rings .aimrow { flex-direction: column; gap: 3px; width: 54px; padding: 7px 0 5px; border-radius: 12px; position: relative; }
+  .rings .aimrow .grow { display: none; }
+  .rings .aimrow .ak { display: block; font-size: 10.5px; font-weight: 600; color: var(--fg-3); }
+  .rings .aimrow.blocked .ak { color: var(--warn); }
+  .rings .aimrow.cur { background: var(--surface-2); } .rings .aimrow.cur .ak { color: var(--fg); }
   #rail .aimrow.cur::before { content: ""; position: absolute; left: -5px; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--acc); }
   #split { flex: 1; min-width: 0; display: flex; }
   .art { flex: 1; }
@@ -51,9 +53,13 @@
   @media (max-width: 899px) {
     #rail { display: none; }
     #app { flex-direction: column; }
-    #topbar { display: flex; align-items: center; gap: 4px; height: 52px; flex: none; padding: 0 4px 0 12px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
-    #topbar .logo { width: 26px; height: 26px; }
-    #tabsw { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 38px; margin: 0 4px 0 8px; padding: 0 10px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line-2); font-size: 14.5px; }
+    #topbar { display: flex; align-items: center; gap: 4px; height: 52px; flex: none; padding: 0 4px 0 6px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+    /* the rail, laid flat: every aim's ring stays on screen at all three sheet heights */
+    #aimtabs { display: flex; gap: 2px; flex: none; max-width: 46vw; overflow-x: auto; scrollbar-width: none; } #aimtabs::-webkit-scrollbar { display: none; }
+    #aimtabs .aimrow { flex: none; width: 44px; height: 46px; gap: 1px; padding: 4px 0 2px; border-radius: 10px; }
+    #aimtabs .aimrow .ak { font-size: 10px; line-height: 1.2; }
+    #aimtabs .aimrow.cur::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px; background: var(--acc); }
+    #tabsw { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; height: 38px; margin: 0 2px 0 6px; padding: 0 10px; border-radius: 11px; background: var(--surface); border: 1px solid var(--line-2); font-size: 14.5px; }
     #tabsw .ti { width: 16px; height: 16px; display: grid; flex: none; } #tabsw .ti svg, #tabsw .ti img { width: 16px; height: 16px; } #tabsw .ti.html { color: var(--acc); }
     #tabsw .tt { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #tabsw .cnt { min-width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--fg-3); color: var(--fg-2); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
@@ -79,6 +85,11 @@
     .pconv { display: inline; }
     .convbar { display: none; }
     .acbody .crow { min-height: 44px; }
+    /* with the sheet at half the artifact has about 290px: the blocked-site card tightens to fit whole */
+    body[data-d="half"] .pane.blocked { padding: 10px 16px; }
+    body[data-d="half"] .bcard { padding: 16px 20px; }
+    body[data-d="half"] .bcard .fav { width: 44px; height: 44px; margin-bottom: 10px; }
+    body[data-d="half"] .bcard .why { margin: 10px 0 12px; }
   }
 </style>
 </head>
@@ -86,14 +97,14 @@
 <div id="app">
   <nav id="rail">
     <span data-logo></span>
-    <div data-aims="30" style="display:contents"></div>
+    <div class="rings" data-aims="30" style="display:contents"></div>
     <button class="ib sm" aria-label="New aim" data-icon="plus"></button>
     <span class="grow"></span>
     <button class="ib sm" aria-label="Shells" data-icon="term"></button>
     <span class="conn" style="margin:8px 0 4px"></span>
   </nav>
   <header id="topbar">
-    <span data-logo style="display:grid"></span>
+    <div class="rings" id="aimtabs" data-aims="24"></div>
     <button id="tabsw" data-sheet="tabsheet" aria-label="Artifacts"><span data-tab-icon></span><span class="tt" data-tab-title></span><span class="cnt" data-tab-count></span></button>
     <button class="ib" data-add aria-label="Add artifact" data-icon="plus"></button>
   </header>
@@ -130,7 +141,8 @@
 <script>
   const $ = (s) => document.querySelector(s), chat = $('#chatsheet');
   const H = () => ({ peek: 84, half: Math.round(innerHeight * 0.6), full: innerHeight - 52 });
-  function detent(d) { document.body.dataset.d = d; chat.style.setProperty('--sheet', H()[d] + 'px'); if (d !== 'peek') { const s = $('.scroller'); requestAnimationFrame(() => (s.scrollTop = s.scrollHeight)); } }
+  // at half the artifact ends where the sheet begins, so its content (a blocked-site card, say) is never under the chat
+  function detent(d) { document.body.dataset.d = d; chat.style.setProperty('--sheet', H()[d] + 'px'); $('#split').style.setProperty('--peek', (d === 'half' ? H().half : 84) + 'px'); if (d !== 'peek') { const s = $('.scroller'); requestAnimationFrame(() => (s.scrollTop = s.scrollHeight)); } }
   AM.init({
     // on the phone, picking or opening an artifact gets the chat out of its way
     tab: (id, why) => { if (!AM.isPhone()) return; if (why === 'tab') AM.closeOverlays(); if (why !== 'close') detent(why === 'tab' && document.body.dataset.d === 'half' ? 'half' : 'peek'); },

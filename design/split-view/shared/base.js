@@ -51,11 +51,6 @@
     { t: 'Benchmark on the 50k dataset', s: 'blocked', short: 'Benchmark' },
     { t: 'Ship behind a flag', s: '', short: 'Ship' },
   ];
-  const AIMS = [
-    { id: 'export', short: 'Export', title: 'Export 50k images in under 30 s', state: 'working', done: 2, total: 5, note: 'now 52 s · was 2:10' },
-    { id: 'review', short: 'Review', title: 'Keyboard-first label review', state: 'blocked', done: 1, total: 4, note: 'waiting on you' },
-    { id: 'soak', short: 'Soak', title: 'Nightly import soak test', state: 'done', done: 6, total: 6, note: 'hit yesterday' },
-  ];
   const CONVS = [
     { id: 'lead', d: 0, title: 'Lead', kind: 'claude', state: 'working', model: 'Fable 5.2', eff: 'high', sub: 'aim conversation' },
     { id: 'profile', d: 1, title: 'Profile export worker', kind: 'claude', state: 'done', model: 'Sonnet 5.5', eff: 'medium', ago: '2h' },
@@ -121,23 +116,114 @@ for await (const img of pool.ordered(manifest.images)) {
     ['bench/', [['report.html'], ['runs.md']]],
     ['', [['README.md'], ['CHANGELOG.md']]],
   ];
-  const REPO = 'exporter';
+  const SHORTCUTS = `<h1>Review shortcuts</h1>
+<p>The review screen has <strong>14 actions</strong>. Nine have no key today.</p>
+<div class="tbl"><table><tr><th>Action</th><th>Draft</th><th>Clash</th></tr><tr><td>Accept</td><td><code>A</code></td><td></td></tr><tr><td>Reject</td><td><code>Ctrl+W</code></td><td>closes the tab</td></tr><tr><td>Tag</td><td><code>Ctrl+T</code></td><td>opens a tab</td></tr><tr><td>Next / previous</td><td><code>J</code> / <code>K</code></td><td></td></tr><tr><td>Zoom to box</td><td><code>Z</code></td><td></td></tr></table></div>
+<blockquote>Open question: <code>X</code> and <code>T</code> instead of the two that clash, or keep them behind a setting.</blockquote>`;
+  const RUNS = `<h1>Soak runs</h1>
+<p>Seven clean nights in a row. The aim was hit on the seventh.</p>
+<div class="tbl"><table><tr><th>Night</th><th>Rows</th><th>Peak memory</th><th>Drift</th></tr><tr><td>Mon</td><td>200k</td><td>412 MB</td><td>0</td></tr><tr><td>Tue</td><td>200k</td><td>409 MB</td><td>0</td></tr><tr><td>Wed</td><td>200k</td><td>415 MB</td><td>0</td></tr></table></div>`;
+  // Every aim is a whole world: its own steps, conversations, artifact tabs and repo.
+  const AIMS = [
+    { id: 'export', short: 'Export', title: 'Export 50k images in under 30 s', state: 'working', done: 2, total: 5, note: 'now 52 s · was 2:10',
+      repo: 'exporter', steps: STEPS, convs: CONVS, msgs: MSGS, files: FILES, conv: 'lead', active: 'status',
+      tabs: [
+        { id: 'status', kind: 'html', title: 'status.html', path: 'docs/aim/status.html', src: 'status.html' },
+        { id: 'plan', kind: 'md', title: 'plan.md', path: 'docs/aim/plan.md', html: PLAN },
+        { id: 'pr', kind: 'url', title: 'Stream zip, drop the buffer #482', url: 'https://github.com/acme/exporter/pull/482', blocked: true },
+      ] },
+    { id: 'review', short: 'Review', title: 'Keyboard-first label review', state: 'blocked', done: 1, total: 4, note: 'waiting on you',
+      repo: 'labeler', conv: 'lead', active: 'shortcuts',
+      steps: [
+        { t: 'Map every action on the review screen', s: 'done', short: 'Map actions' },
+        { t: 'Pick the key bindings', s: 'blocked', short: 'Bindings' },
+        { t: 'Build the key handler', s: '', short: 'Handler' },
+        { t: 'Review a 500-image batch, no mouse', s: '', short: 'Dogfood' },
+      ],
+      convs: [
+        { id: 'lead', d: 0, title: 'Lead', kind: 'claude', state: 'blocked', model: 'Fable 5.2', eff: 'high', sub: 'aim conversation', says: 1 },
+        { id: 'map', d: 1, title: 'Shortcut map', kind: 'claude', state: 'done', model: 'Sonnet 5.5', eff: 'medium', ago: '1d' },
+        { id: 'clash', d: 2, title: 'Explore: browser key clashes', kind: 'sub', state: 'finished', model: 'Haiku 5.5', eff: '', ago: '1d' },
+      ],
+      msgs: {
+        lead: [
+          { u: 'Aim: I review a 500-image batch without touching the mouse. Start with a map of what the review screen can do.' },
+          { tg: 'Read 9 files', ic: 'search' },
+          { a: '<p>Four steps. <strong>Shortcut map</strong> is running as a child conversation.</p>' },
+          { from: 'Shortcut map', u: 'Done. 14 actions, 9 with no key today. Draft bindings are in docs/review/shortcuts.md. Two of them clash with the browser.' },
+          { a: `<p>The map is in. I need you on the two clashes before the handler gets built.</p><p><span class="alink" data-open="shortcuts">${icon('file')}shortcuts.md</span><span class="alink" data-open="figma">${icon('link')}Review screen<small>figma.com</small></span></p>` },
+          { said: 'Ctrl+W (reject) and Ctrl+T (tag) belong to the browser. Use X and T instead, or keep the originals behind a setting?', t: '11:47' },
+        ],
+        map: [
+          { from: 'Lead', u: 'List every action on the review screen and draft a key for each. Flag anything the browser already owns.' },
+          { tg: 'Explore: browser key clashes', ic: 'sub' },
+          { a: '<p>14 actions mapped. Two drafts clash: <code>Ctrl+W</code> and <code>Ctrl+T</code>. Written to <code>docs/review/shortcuts.md</code>.</p>' },
+        ],
+        clash: [
+          { from: 'Shortcut map', u: 'Which of these 14 key combos does Chrome or Safari reserve?' },
+          { a: '<p><code>Ctrl+W</code> and <code>Ctrl+T</code> are reserved in both and cannot be overridden from a page.</p>' },
+        ],
+      },
+      files: [['docs/review/', [['shortcuts.md', 'shortcuts'], ['handler.md']]], ['', [['README.md']]]],
+      tabs: [
+        { id: 'shortcuts', kind: 'md', title: 'shortcuts.md', path: 'docs/review/shortcuts.md', html: SHORTCUTS },
+        { id: 'figma', kind: 'url', title: 'Review screen', url: 'https://figma.com/design/labeler-review', blocked: true },
+      ] },
+    { id: 'soak', short: 'Soak', title: 'Nightly import soak test', state: 'done', done: 6, total: 6, note: 'hit yesterday',
+      repo: 'importer', conv: 'lead', active: 'soak',
+      steps: [
+        { t: 'Write the soak harness', s: 'done', short: 'Harness' },
+        { t: 'Seed 200k rows', s: 'done', short: 'Seed' },
+        { t: 'Run nightly in CI', s: 'done', short: 'Nightly' },
+        { t: 'Alert on drift', s: 'done', short: 'Alerts' },
+        { t: 'Fix the batch leak', s: 'done', short: 'Leak' },
+        { t: 'Seven clean nights', s: 'done', short: '7 nights' },
+      ],
+      convs: [
+        { id: 'lead', d: 0, title: 'Lead', kind: 'claude', state: 'done', model: 'Fable 5.2', eff: 'high', sub: 'aim conversation', ago: '1d' },
+        { id: 'harness', d: 1, title: 'Soak harness', kind: 'codex', state: 'done', model: 'gpt-5.5-codex', eff: 'high', ago: '9d' },
+        { id: 'leak', d: 1, title: 'Batch leak', kind: 'claude', state: 'done', model: 'Sonnet 5.5', eff: 'medium', ago: '8d' },
+      ],
+      msgs: {
+        lead: [
+          { u: 'Aim: the nightly import runs 200k rows for seven nights with no drift and flat memory.' },
+          { from: 'Batch leak', u: 'Fixed. The batch cursor was never closed; peak memory is flat at 410 MB now.' },
+          { a: `<p>Seventh clean night. The aim is hit.</p><p><span class="alink" data-open="soak">${icon('code')}soak.html<small>live</small></span><span class="alink" data-open="runs">${icon('file')}runs.md</span></p>` },
+        ],
+        harness: [
+          { from: 'Lead', u: 'Write a harness that imports the 200k fixture and records rows, peak memory and drift.' },
+          { tg: 'Edited 5 files, ran the import suite', ic: 'edit' },
+          { a: '<p>Harness is in <code>soak/run.js</code> and runs nightly in CI.</p>' },
+        ],
+        leak: [
+          { from: 'Lead', u: 'Memory climbs about 90 MB a night. Find the leak.' },
+          { tg: 'Ran 6 commands', ic: 'term' },
+          { a: '<p>The batch cursor was never closed. One line, and memory is flat.</p>' },
+        ],
+      },
+      files: [['soak/', [['soak.html', 'soak'], ['runs.md', 'runs']]], ['', [['README.md']]]],
+      tabs: [
+        { id: 'soak', kind: 'html', title: 'soak.html', path: 'soak/soak.html', srcdoc: '' },
+        { id: 'runs', kind: 'md', title: 'runs.md', path: 'soak/runs.md', html: RUNS },
+      ] },
+  ];
   // Hosts known to send X-Frame-Options / frame-ancestors. The real build asks the server to
   // check the response headers; the mock only needs to show both outcomes.
   const BLOCKED = /(^|\.)(github\.com|google\.com|notion\.so|linear\.app|x\.com|twitter\.com|facebook\.com|slack\.com|atlassian\.net|figma\.com|youtube\.com|stackoverflow\.com)$/;
 
+  // tabs, the active tab and the open conversation belong to the current aim, so each aim comes
+  // back the way you left it
   const S = {
-    tabs: [
-      { id: 'status', kind: 'html', title: 'status.html', path: 'docs/aim/status.html', src: 'status.html' },
-      { id: 'plan', kind: 'md', title: 'plan.md', path: 'docs/aim/plan.md', html: PLAN },
-      { id: 'pr', kind: 'url', title: 'Stream zip, drop the buffer #482', url: 'https://github.com/acme/exporter/pull/482', blocked: true },
-    ],
-    active: 'status', conv: 'lead', on: {}, n: 0,
+    aim: 'export', on: {}, n: 0,
+    get tabs() { return aim().tabs; },
+    get active() { return aim().active; }, set active(v) { aim().active = v; },
+    get conv() { return aim().conv; }, set conv(v) { aim().conv = v; },
   };
+  const aim = () => AIMS.find((a) => a.id === S.aim);
   const params = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
   const isPhone = () => matchMedia('(max-width: 899px)').matches;
   const tabOf = (id) => S.tabs.find((t) => t.id === id);
-  const convOf = (id) => CONVS.find((c) => c.id === id);
+  const convOf = (id) => aim().convs.find((c) => c.id === id);
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   function toast(text) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = text; document.body.appendChild(d); setTimeout(() => d.remove(), 1600); }
 
@@ -146,28 +232,33 @@ for await (const img of pool.ordered(manifest.images)) {
     const c = 2 * Math.PI * 13, off = c * (1 - a.done / a.total);
     return `<svg class="ring ${a.state}" viewBox="0 0 34 34" style="width:${size}px;height:${size}px"><circle class="tr" cx="17" cy="17" r="13"/><circle class="pr" cx="17" cy="17" r="13" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 17 17)" stroke-linecap="round"/><circle class="eye" cx="17" cy="17" r="4.5"/></svg>`;
   }
-  const stepsHTML = (short) => STEPS.map((s) => `<span class="step ${s.s}" title="${esc(s.t)}"><i></i><span>${esc(short ? s.short : s.t)}</span></span>`).join('');
+  const stepsHTML = (short) => aim().steps.map((s) => `<span class="step ${s.s}" title="${esc(s.t)}"><i></i><span>${esc(short ? s.short : s.t)}</span></span>`).join('');
   const agentIcon = (c, dot = true) => `<span class="aicon ${c.kind}">${icon(c.kind === 'codex' ? 'codex' : c.kind === 'sub' ? 'sub' : 'agent')}${dot ? `<span class="sd ${c.state}"></span>` : ''}</span>`;
   const right = (c) => (c.says ? `<span class="badge">${c.says}</span>` : '') + (c.state === 'working' ? '<span class="pulse"><i></i><i></i><i></i></span>' : c.state === 'blocked' ? '<span class="stl blocked">blocked</span>' : `<span>${c.ago || ''}</span>`);
   function renderAim() {
-    const a = AIMS[0];
+    const a = aim();
     $$('[data-aim-title]').forEach((e) => (e.textContent = a.title));
     $$('[data-aim-note]').forEach((e) => (e.textContent = `${a.done} of ${a.total} · ${a.note}`));
+    $$('[data-aim-count]').forEach((e) => (e.textContent = `${a.done} of ${a.total}`));
+    $$('[data-aim-brief]').forEach((e) => (e.textContent = a.note));
+    $$('[data-aim-short]').forEach((e) => (e.textContent = a.short));
     $$('[data-aim-ring]').forEach((e) => (e.innerHTML = ring(a, +e.dataset.aimRing || 30)));
     $$('[data-aim-status]').forEach((e) => (e.innerHTML = `<span class="stl ${a.state}">${a.state}</span>`));
     $$('[data-aim-steps]').forEach((e) => (e.innerHTML = stepsHTML(e.dataset.aimSteps === 'short')));
     $$('[data-logo]').forEach((e) => (e.innerHTML = logo()));
-    $$('[data-aims]').forEach((e) => (e.innerHTML = AIMS.map((x, i) => `<button class="aimrow ${i ? '' : 'cur'}" title="${esc(x.title)}">${ring(x, +e.dataset.aims || 30)}<span class="ak">${x.short}</span><div class="grow"><div class="at">${esc(x.title)}</div><div class="as">${x.done} of ${x.total} · ${esc(x.note)}</div></div></button>`).join('')));
+    $$('[data-aims]').forEach((e) => (e.innerHTML = AIMS.map((x) => aimRow(x, +e.dataset.aims || 30)).join('')));
   }
+  // One row per aim, the same everywhere a list of aims shows: ring, name, status. Tapping it switches.
+  const aimRow = (x, size) => `<button class="aimrow ${x.state} ${x.id === S.aim ? 'cur' : ''}" data-aim="${x.id}" title="${esc(x.title)} · ${x.state}">${ring(x, size)}<span class="ak">${x.short}</span><div class="grow"><div class="at">${esc(x.title)}</div><div class="as"><span class="stl ${x.state}">${x.state}</span>${x.done} of ${x.total} · ${esc(x.note)}</div></div></button>`;
   function renderTree() {
     $$('[data-tree]').forEach((el) => {
       if (el.dataset.tree === 'strip') {
-        el.innerHTML = CONVS.map((c, i) => `${i === 1 ? `<span class="sep">${icon('chev')}</span>` : ''}<span class="chip ${c.kind === 'sub' ? 'subc' : ''} ${c.id === S.conv ? 'sel' : ''}" data-conv="${c.id}">${c.kind === 'sub' ? icon('sub') : `<span class="sd dot ${c.state}"></span>`}${esc(c.title)}${c.says ? `<span class="badge">${c.says}</span>` : ''}</span>`).join('');
+        el.innerHTML = aim().convs.map((c, i) => `${i === 1 ? `<span class="sep">${icon('chev')}</span>` : ''}<span class="chip ${c.kind === 'sub' ? 'subc' : ''} ${c.id === S.conv ? 'sel' : ''}" data-conv="${c.id}">${c.kind === 'sub' ? icon('sub') : `<span class="sd dot ${c.state}"></span>`}${esc(c.title)}${c.says ? `<span class="badge">${c.says}</span>` : ''}</span>`).join('');
         return;
       }
-      const kids = `<div class="kids">${CONVS.map((c) => `<div class="crow ${c.d ? '' : 'lead'} ${c.id === S.conv ? 'sel' : ''}" data-conv="${c.id}" style="--d:${c.d}">${agentIcon(c)}<span class="ct">${esc(c.title)}</span><span class="cr">${right(c)}</span></div>`).join('')}</div>`;
+      const kids = `<div class="kids">${aim().convs.map((c) => `<div class="crow ${c.d ? '' : 'lead'} ${c.id === S.conv ? 'sel' : ''}" data-conv="${c.id}" style="--d:${c.d}">${agentIcon(c)}<span class="ct">${esc(c.title)}</span><span class="cr">${right(c)}</span></div>`).join('')}</div>`;
       // "kids" renders only the current aim's conversations; "tree" renders every aim with the current one open
-      el.innerHTML = el.dataset.tree === 'kids' ? kids : AIMS.map((a, i) => `<div class="aimblk ${i ? '' : 'cur'}"><button class="aimrow">${ring(a)}<div class="grow"><div class="at">${esc(a.title)}</div><div class="as">${a.done} of ${a.total} · ${esc(a.note)}</div></div></button>${i ? '' : kids}</div>`).join('');
+      el.innerHTML = el.dataset.tree === 'kids' ? kids : AIMS.map((a) => `<div class="aimblk ${a.id === S.aim ? 'cur' : ''}">${aimRow(a, 30)}${a.id === S.aim ? kids : ''}</div>`).join('');
     });
   }
 
@@ -181,14 +272,20 @@ for await (const img of pool.ordered(manifest.images)) {
   function renderChat(stick = true) {
     const c = convOf(S.conv);
     const box = $('#msgs'); if (!box) return;
-    box.innerHTML = MSGS[c.id].map(msgHTML).join('');
+    const msgs = aim().msgs[c.id];
+    box.innerHTML = msgs.map(msgHTML).join('');
     const w = $('#working'); if (w) w.hidden = c.state !== 'working';
     $$('[data-conv-title]').forEach((e) => (e.textContent = c.title));
-    $$('[data-conv-sub]').forEach((e) => (e.textContent = c.sub || (c.d === 2 ? 'subagent of Parallel image fetch' : 'child of Lead')));
+    $$('[data-conv-sub]').forEach((e) => (e.textContent = c.sub || (c.d === 2 ? `subagent of ${parentOf(c).title}` : 'child of Lead')));
     $$('[data-conv-icon]').forEach((e) => (e.innerHTML = agentIcon(c)));
-    $$('[data-conv-last]').forEach((e) => { const l = [...MSGS[c.id]].reverse().find((m) => m.said || m.a || m.u); e.textContent = l.said || l.u || l.a.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); });
+    $$('[data-conv-last]').forEach((e) => { const l = [...msgs].reverse().find((m) => m.said || m.a || m.u); e.textContent = l.said || l.u || l.a.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); });
     const chip = $('.mchip'); if (chip) chip.innerHTML = `${icon(c.kind === 'codex' ? 'codex' : 'agent')}<span>${esc(c.model)}</span>${c.eff ? `<span class="eff">· ${c.eff}</span>` : ''}`;
     const sc = $('.scroller'); if (sc && stick) sc.scrollTop = sc.scrollHeight;
+  }
+  const parentOf = (c) => { const cs = aim().convs; for (let i = cs.indexOf(c) - 1; i >= 0; i--) if (cs[i].d < c.d) return cs[i]; return cs[0]; };
+  function selectAim(id) {
+    if (id !== S.aim) { S.aim = id; renderAim(); renderTree(); renderChat(); renderTabs(); renderView(); }
+    S.on.aim && S.on.aim(id);
   }
   function selectConv(id) { S.conv = id; renderTree(); renderChat(); S.on.conv && S.on.conv(id); }
   const composerHTML = () => `<div class="card"><textarea id="input" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea>
@@ -196,14 +293,14 @@ for await (const img of pool.ordered(manifest.images)) {
     <svg class="ctx" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="track"/><circle cx="12" cy="12" r="8" class="val" transform="rotate(-90 12 12)"/></svg><button class="sendb" id="send" aria-label="Send">${icon('up')}</button></div></div>`;
   function send() {
     const i = $('#input'), text = i.value.trim(); if (!text) return;
-    const conv = S.conv; MSGS[conv].push({ u: text }); i.value = ''; renderChat();
-    setTimeout(() => { MSGS[conv].push({ a: '<p>On it. The status page will show the change as soon as it lands.</p>' }); if (S.conv === conv) renderChat(); }, 900);
+    const a = aim(), log = a.msgs[S.conv]; log.push({ u: text }); i.value = ''; renderChat();
+    setTimeout(() => { log.push({ a: '<p>On it. The status page will show the change as soon as it lands.</p>' }); if (aim() === a && a.msgs[S.conv] === log) renderChat(); }, 900);
   }
 
   // ---------- artifacts ----------
   const favicon = (t) => (host(t.url) === 'github.com' ? icon('gh') : `<img src="https://icons.duckduckgo.com/ip3/${esc(host(t.url))}.ico" alt="" onerror="this.outerHTML=AM.icon('globe')">`);
   const tabIcon = (t) => (t.kind === 'url' ? favicon(t) : icon(t.kind === 'html' ? 'code' : 'file'));
-  const source = (t) => (t.kind === 'url' ? host(t.url) : `${REPO}/${t.path}`);
+  const source = (t) => (t.kind === 'url' ? host(t.url) : `${aim().repo}/${t.path}`);
   function renderTabs() {
     $$('[data-tabs]').forEach((el) => {
       // On the phone, option B treats the chat as the first tab of the same strip.
@@ -226,15 +323,16 @@ for await (const img of pool.ordered(manifest.images)) {
   // One DOM node per tab, kept alive across switches, so an interactive page keeps its state.
   function renderView() {
     const view = $('#view'); if (!view) return;
-    $$('.pane', view).forEach((p) => { if (!tabOf(p.dataset.pane)) p.remove(); });
+    // panes of the other aims stay in the DOM too, parked, so switching aims loses nothing
+    $$('.pane', view).forEach((p) => { if (!AIMS.some((a) => a.tabs.some((t) => t.id === p.dataset.pane))) p.remove(); else p.classList.toggle('off', !tabOf(p.dataset.pane)); });
     S.tabs.forEach((t) => {
       let p = $(`.pane[data-pane="${t.id}"]`, view);
       if (!p) { p = document.createElement('div'); p.className = `pane ${t.kind === 'url' && t.blocked ? 'blocked' : t.kind}`; p.dataset.pane = t.id; p.innerHTML = paneHTML(t); view.appendChild(p); }
-      p.classList.toggle('on', t.id === S.active);
+      p.classList.toggle('on', t.id === S.active); p.classList.remove('off');
     });
     const t = tabOf(S.active);
     $$('[data-addr]').forEach((el) => {
-      el.innerHTML = t ? `<div class="src">${icon(t.kind === 'url' ? 'globe' : 'folder')}<span>${t.kind === 'url' ? esc(t.url.replace(/^https?:\/\//, '')) : `<b>${REPO}/</b>${esc(t.path)}`}</span>${t.kind === 'url' ? '' : '<span class="live">live</span>'}</div>
+      el.innerHTML = t ? `<div class="src">${icon(t.kind === 'url' ? 'globe' : 'folder')}<span>${t.kind === 'url' ? esc(t.url.replace(/^https?:\/\//, '')) : `<b>${aim().repo}/</b>${esc(t.path)}`}</span>${t.kind === 'url' ? '' : '<span class="live">live</span>'}</div>
         <button class="ib sm" data-reload aria-label="Reload">${icon('reload')}</button><button class="ib sm" data-popout aria-label="Open in new tab">${icon('ext')}</button>` : '';
     });
   }
@@ -245,11 +343,12 @@ for await (const img of pool.ordered(manifest.images)) {
     renderTabs(); renderView(); S.on.tab && S.on.tab(S.active, 'close');
   }
   const miniPage = (title) => `<!doctype html><meta charset=utf-8><style>body{margin:0;padding:32px;background:#0f1115;color:#e7e9ee;font:15px/1.5 system-ui}h1{font-size:22px;margin:0 0 18px}.b{display:flex;align-items:flex-end;gap:10px;height:220px}.b i{flex:1;background:#34d399;border-radius:6px 6px 0 0;opacity:.85;cursor:pointer}.b i:hover{opacity:1}p{color:#8b90a0}</style><h1>${title}</h1><div class=b>${[92, 71, 55, 38, 30, 26, 22].map((h) => `<i style="height:${h}%"></i>`).join('')}</div><p id=o>Click a bar.</p><script>document.querySelectorAll('i').forEach((b,i)=>b.onclick=()=>o.textContent='Run '+(i+1)+': '+b.style.height.replace('%','')+' s')<\/script>`;
+  AIMS[2].tabs[0].srcdoc = miniPage('Nightly import soak');
   function openFile(dir, name, known) {
     if (known && tabOf(known)) return activate(known, 'add');
     const path = dir + name, ex = S.tabs.find((t) => t.path === path); if (ex) return activate(ex.id, 'add');
     const id = 't' + (++S.n), md = name.endsWith('.md');
-    S.tabs.push(md ? { id, kind: 'md', title: name, path, html: `<h1>${esc(name.replace('.md', ''))}</h1><p>Rendered from <code>${esc(path)}</code> in the <strong>${REPO}</strong> repo. It reloads when the file changes on disk.</p><ul><li>Streaming archive replaces the in-memory zip</li><li>Bounded fetch pool, size 32</li><li>Benchmark gate before the flag flips</li></ul>` } : { id, kind: 'html', title: name, path, srcdoc: miniPage(name) });
+    S.tabs.push(md ? { id, kind: 'md', title: name, path, html: `<h1>${esc(name.replace('.md', ''))}</h1><p>Rendered from <code>${esc(path)}</code> in the <strong>${aim().repo}</strong> repo. It reloads when the file changes on disk.</p><ul><li>Streaming archive replaces the in-memory zip</li><li>Bounded fetch pool, size 32</li><li>Benchmark gate before the flag flips</li></ul>` } : { id, kind: 'html', title: name, path, srcdoc: miniPage(name) });
     activate(id, 'add');
   }
   function openURL(raw) {
@@ -266,7 +365,7 @@ for await (const img of pool.ordered(manifest.images)) {
   function openAdder(anchor) {
     closeOverlays(); scrim(closeOverlays, !isPhone());
     const d = document.createElement('div'); d.id = 'adder';
-    const list = (q) => FILES.map(([dir, fs]) => { const hit = fs.filter(([n]) => (dir + n).toLowerCase().includes(q)); return hit.length ? `<div class="dir">${icon('folder')}${REPO}/${dir}</div>${hit.map(([n, known]) => `<button class="file ${n.endsWith('.html') ? 'html' : ''} ${known && tabOf(known) ? 'open' : ''}" data-dir="${dir}" data-name="${n}" data-known="${known || ''}">${icon(n.endsWith('.html') ? 'code' : 'file')}${n}<small>${known && tabOf(known) ? 'open' : n.endsWith('.html') ? 'live html' : 'markdown'}</small></button>`).join('')}` : ''; }).join('') || '<div class="dir">No files match.</div>';
+    const list = (q) => aim().files.map(([dir, fs]) => { const hit = fs.filter(([n]) => (dir + n).toLowerCase().includes(q)); return hit.length ? `<div class="dir">${icon('folder')}${aim().repo}/${dir}</div>${hit.map(([n, known]) => `<button class="file ${n.endsWith('.html') ? 'html' : ''} ${known && tabOf(known) ? 'open' : ''}" data-dir="${dir}" data-name="${n}" data-known="${known || ''}">${icon(n.endsWith('.html') ? 'code' : 'file')}${n}<small>${known && tabOf(known) ? 'open' : n.endsWith('.html') ? 'live html' : 'markdown'}</small></button>`).join('')}` : ''; }).join('') || '<div class="dir">No files match.</div>';
     d.innerHTML = `<div class="urlrow"><label class="field">${icon('link')}<input id="addurl" placeholder="Paste a URL" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label><button class="go" id="addgo">Open</button></div>
       <div class="fhead"><span class="lab">Repo files</span><label class="field">${icon('search')}<input id="addq" placeholder="Filter" autocomplete="off"></label></div><div class="files">${list('')}</div>`;
     document.body.appendChild(d);
@@ -298,6 +397,7 @@ for await (const img of pool.ordered(manifest.images)) {
     S.on = on;
     $$('[data-icon]').forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
     $$('[data-composer]').forEach((e) => (e.innerHTML = composerHTML()));
+    if (AIMS.some((a) => a.id === params.aimid)) S.aim = params.aimid;
     if (params.tab && tabOf(params.tab)) S.active = params.tab;
     if (params.conv && convOf(params.conv)) S.conv = params.conv;
     renderAim(); renderTree(); renderChat(); renderTabs(); renderView(); dividers();
@@ -306,6 +406,7 @@ for await (const img of pool.ordered(manifest.images)) {
       const close = t.closest('[data-close]'); if (close && close.closest('.tab')) return closeTab(close.closest('.tab').dataset.tab);
       const tab = t.closest('.tab'); if (tab) { if (tab.dataset.tab === '__chat') { S.phoneChat = true; renderTabs(); return S.on.chat && S.on.chat(); } return activate(tab.dataset.tab, 'tab'); }
       const cv = t.closest('[data-conv]'); if (cv) return selectConv(cv.dataset.conv);
+      const am = t.closest('[data-aim]'); if (am) return selectAim(am.dataset.aim);
       const op = t.closest('[data-open]'); if (op) return tabOf(op.dataset.open) ? activate(op.dataset.open, 'link') : toast('Tab was closed');
       const add = t.closest('[data-add]'); if (add) return openAdder(add);
       if (t.closest('[data-reload]')) { const f = $('.pane.on iframe'); if (f) { const s = f.getAttribute('src'); if (s) f.src = s; else f.srcdoc = f.srcdoc; } return toast('Reloaded'); }
@@ -321,5 +422,5 @@ for await (const img of pool.ordered(manifest.images)) {
     });
     if (params.add) openAdder($('[data-add]'));
   }
-  window.AM = { init, icon, S, params, isPhone, activate, selectConv, openAdder, closeOverlays, sheet, renderTabs, tabOf, toast };
+  window.AM = { init, icon, S, params, isPhone, activate, selectConv, selectAim, openAdder, closeOverlays, sheet, renderTabs, tabOf, toast };
 })();

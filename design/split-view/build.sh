@@ -13,5 +13,9 @@ for o in a b c; do
   [ -f "$here/$o/index.html" ] || continue
   mkdir -p "$here/dist/$o"
   cp "$here/$o/index.html" "$here"/shared/* "$here/../../public/logo/1/icon.svg" "$here/dist/$o/"
+  # here.now serves everything with max-age=3600, so a republish would pair the new page with
+  # the base.js and base.css a browser already holds. Stamp both with a content hash.
+  v="$(cat "$here"/shared/base.js "$here"/shared/base.css | sha1sum | cut -c1-8)"
+  sed -i -e "s#\"base\.css\"#\"base.css?v=$v\"#" -e "s#\"base\.js\"#\"base.js?v=$v\"#" "$here/dist/$o/index.html"
 done
 echo "built: $(ls "$here/dist" | tr '\n' ' ')"
