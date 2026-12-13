@@ -1,1 +1,62 @@
-<!doctype html><meta charset="utf-8"><title>aimeros next</title><p>aimeros next</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#111216">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin>
+<title>aimeros</title>
+<link rel="stylesheet" href="/xterm.css">
+<link rel="stylesheet" href="/next/css/shell.css">
+<link rel="stylesheet" href="/next/css/layout.css">
+<link rel="stylesheet" href="/next/css/tabs.css">
+<link rel="stylesheet" href="/next/css/chat.css">
+<link rel="stylesheet" href="/next/css/panes.css">
+<link rel="stylesheet" href="/next/css/settings.css">
+</head>
+<!-- Layout A: spaces | herdr tabs and the conversation | panes. Every id below is a slot from
+     docs/spec/contracts.md "Client": a feature fills its own and leaves the rest. -->
+<body data-m="chat">
+<div id="app">
+  <aside id="side">
+    <div class="dhead"><span class="brand"><span data-logo></span>aimeros</span><span class="conn" id="conn"></span><span class="grow"></span><span id="sidetools"></span><button class="ib sm" id="dclose" aria-label="Close" data-icon="x"></button></div>
+    <div class="sidescroll">
+      <div class="sec">Spaces</div>
+      <nav id="tree" class="tree"></nav>
+      <div id="loose"></div>
+    </div>
+    <div id="sidefoot"></div>
+  </aside>
+  <div id="sscrim"></div>
+
+  <main id="split">
+    <section id="left">
+      <div id="tabstrip"></div>
+      <header id="lrow">
+        <button class="ib" id="hamb" aria-label="Spaces" data-icon="menu"></button>
+        <div id="lhead"></div>
+        <div class="mseg" id="mseg"><button data-m="chat" class="on" aria-label="Chat"><span data-icon="chat"></span></button><button data-m="panes" aria-label="Panes"><span data-icon="tabs"></span><span id="mseg-count"></span></button></div>
+        <div id="lhead-tools"></div>
+      </header>
+      <div id="aim"></div>
+      <div id="lbody"></div>
+    </section>
+    <div id="divider"></div>
+    <section id="right">
+      <div id="rstrip"><div id="panestrip"></div><div id="rtools"></div></div>
+      <div id="addr"></div>
+      <div id="view"></div>
+    </section>
+  </main>
+</div>
+<div id="overlays"></div>
+<script defer src="/marked.js"></script>
+<script defer src="/purify.js"></script>
+<script defer src="/xterm.js"></script>
+<script defer src="/addon-fit.js"></script>
+<script type="module" src="/next/main.js"></script>
+</body>
+</html>
