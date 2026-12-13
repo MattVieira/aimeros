@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built)
 
 ## Build rules
 
@@ -333,3 +333,13 @@ What the first card decided where the sections above left room. Later cards buil
 - `t.api` and `t.get` throw an `Error` whose message is the server's `error`, with `.status` and `.body`.
 - `t.env` carries `AIMEROS_URL`, `AIMEROS_PORT` and `AIMEROS_STATE` for a child process. `t.log()` is the server's output so far.
 - `boot({spaces})` takes `{name, tabs}` with `tabs` a count. One file should boot once, in `test.before`, and stop in `test.after`.
+
+## T4 as built
+
+What the panes card decided where the sections above left room.
+
+1. **`/pane/*` reads the raw `req.url`.** The server's URL parser folds `..` before a route sees the path, so the handler matches `/pane/<id>/(raw|f/<relpath>)` on the request line itself. `/pane/<id>/f/../../etc/passwd` is a 403. Three or more `..` fold past `/pane/` and never reach the route: they end as the server's plain 404 and still serve nothing. A symlink that leads out of the folder is a 403 too.
+2. **What an act carries.** `pane.open` adds `{pane, title, existed, background}`, and is sent for a pane that was already open as well. `pane.switch`, `pane.close` and `pane.rename` add `{pane, title}`, with the new title on a rename. `pane.order` adds `{ids}`, the full order after the change.
+3. **`frame-ancestors` is open only with a bare `*` source.** `https://*.example.com` is not frameable. With several policies, every one has to allow it. Any `x-frame-options` value refuses, and `reason` is the header in lower case: `x-frame-options: deny`, `content-security-policy: frame-ancestors 'none'`.
+4. **A failed check is not retried.** The pane keeps `frameable: null` with the error in `reason` (`timeout`, `ENOTFOUND`, …). Opening the same URL again or restarting the server does not check again. Close it and open it to get a new check.
+5. **`GET /api/files` takes `?terminal=` as well as `?space=`.** A space with no folder, or one that is gone, answers `{folder, files: []}`. Inside a git repo the list has any depth and includes dot folders git would track; the three-level walk is only for a folder outside one.
