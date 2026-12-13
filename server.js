@@ -97,6 +97,8 @@ setInterval(() => {
 }, 700);
 
 // ---- http ----
+// The whole icon set (favicon, apple-touch-icon, manifest icons, header mark) follows this: 1 bullseye, 2 drawn bow, 3 archer A.
+const LOGO = '1';
 const STATIC = {
   '/': ['public/index.html', 'text/html'],
   '/app.js': ['public/app.js', 'text/javascript'],
@@ -109,7 +111,12 @@ const STATIC = {
   '/purify.js': ['node_modules/dompurify/dist/purify.min.js', 'text/javascript'],
   '/inter.woff2': ['node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'font/woff2'],
   '/inter-ext.woff2': ['node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2', 'font/woff2'],
-  '/icon.svg': ['public/icon.svg', 'image/svg+xml'],
+  '/icon.svg': [`public/logo/${LOGO}/icon.svg`, 'image/svg+xml'],
+  '/mark.svg': [`public/logo/${LOGO}/mark.svg`, 'image/svg+xml'],
+  '/icon-32.png': [`public/logo/${LOGO}/icon-32.png`, 'image/png'],
+  '/icon-180.png': [`public/logo/${LOGO}/icon-180.png`, 'image/png'],
+  '/icon-192.png': [`public/logo/${LOGO}/icon-192.png`, 'image/png'],
+  '/icon-512.png': [`public/logo/${LOGO}/icon-512.png`, 'image/png'],
 };
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const bodyCapped = (req, max) => new Promise((ok, no) => {
