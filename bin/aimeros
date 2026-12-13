@@ -1,18 +1,49 @@
 #!/usr/bin/env node
-// aimeros say "<text>" [--to <terminal>]: post a deliberate message into a terminal's chat view.
-const args = process.argv.slice(2);
-const usage = () => { console.error('usage: aimeros say "<text>" [--to <terminal>]'); process.exit(2); };
-if (args[0] !== 'say') usage();
-let to = process.env.HC_TERMINAL_ID || process.env.HC_TERMINAL;
-const words = [];
-for (let i = 1; i < args.length; i++) {
-  if (args[i] === '--to') to = args[++i];
-  else words.push(args[i]);
+// aimeros: panes, the aim line and `say`, from a terminal. The grammar and the output live in lib/cli.js;
+// this file fetches, prints and picks the exit code: 0 done, 1 the server refused, 2 a usage error.
+const fs = require('fs');
+const path = require('path');
+const { parse, format } = require('../lib/cli');
+
+const ROOT = path.join(__dirname, '..');
+const die = (code, message) => { console.error(message); process.exit(code); };
+
+async function main() {
+  const cmd = parse(process.argv.slice(2), process.env, process.cwd());
+  if (cmd.usage) die(2, cmd.usage);
+  if (cmd.local === 'help') return console.log(cmd.text);
+  if (cmd.local === 'skill') return process.stdout.write(fs.readFileSync(path.join(ROOT, 'docs', 'agents.md'), 'utf8'));
+  if (cmd.local === 'install') {
+    const to = path.join(cmd.dir, 'aimeros', 'SKILL.md');
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'skill', 'SKILL.md'), to);
+    return console.log(to);
+  }
+
+  const base = (process.env.AIMEROS_URL || 'http://127.0.0.1:7330').replace(/\/+$/, '');
+  let res;
+  let text;
+  try {
+    res = await fetch(base + cmd.path, cmd.method === 'POST'
+      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cmd.body) }
+      : undefined);
+    text = await res.text();
+  } catch (e) {
+    die(1, `aimeros: cannot reach ${base}: ${(e.cause && (e.cause.code || e.cause.message)) || e.message}`);
+  }
+  let reply = null;
+  try { reply = JSON.parse(text); } catch {}
+  if (!res.ok) {
+    const error = reply && typeof reply.error === 'string' ? reply.error : null;
+    // A route's own 404 names what is missing. The server's plain one means it has no such route: it predates panes.
+    if (res.status === 404 && cmd.verb !== 'say' && (!error || error === 'not found')) die(1, `aimeros: this server does not know panes yet (${base})`);
+    die(1, `aimeros: ${error || text.trim() || res.status}`);
+  }
+  if (cmd.json) return console.log(text.trim());
+  if (reply == null) die(1, `aimeros: ${base} did not answer in JSON`);
+  const { out, note } = format(cmd.verb, reply, cmd);
+  if (out.length) console.log(out.join('\n'));
+  else if (note) console.error(note);
 }
-const text = words.join(' ').trim();
-if (!text) usage();
-if (!to) { console.error('aimeros: no terminal: run inside hc ($HC_TERMINAL_ID) or pass --to'); process.exit(2); }
-const base = process.env.AIMEROS_URL || 'http://127.0.0.1:7330';
-fetch(base + '/api/say', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, text }) })
-  .then(async (r) => { if (!r.ok) throw new Error(await r.text()); console.log(`said to ${to}`); })
-  .catch((e) => { console.error('aimeros:', e.message); process.exit(1); });
+
+main().catch((e) => die(1, `aimeros: ${e.message}`));
