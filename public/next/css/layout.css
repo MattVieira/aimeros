@@ -1,0 +1,28 @@
+/* Layout modes on the desk. layout.js sets the body classes only at 900 px and up, so nothing here needs
+   a media query. A hidden half stays in the DOM: display none, nothing removed, so a pane keeps its state. */
+
+/* ---------- the divider ---------- */
+#divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 36px; border-radius: 3px; transform: translate(-50%, -50%); background: var(--surface-3); border: 1px solid var(--line-2); transition: background .15s; }
+#divider:hover::before, body.lay-drag #divider::before { background: var(--acc); inset: 0 3px; }
+#divider:hover::after, body.lay-drag #divider::after { background: var(--acc); border-color: var(--acc); }
+body.lay-drag { cursor: col-resize; user-select: none; -webkit-user-select: none; }
+/* while dragging, a cover over the pane so an iframe cannot swallow the pointer */
+body.lay-drag #view::after { content: ""; position: absolute; inset: 0; z-index: 20; }
+
+/* ---------- the modes ---------- */
+body.panes-off #divider, body.panes-off #right,
+body.max-left #side, body.max-left #divider, body.max-left #right,
+body.max-right #side, body.max-right #divider, body.max-right #left { display: none; }
+body.panes-off #left, body.max-left #left { flex: 1; }
+
+/* ---------- "Panes (n)" ---------- */
+.lay-panes { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); color: var(--fg-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .15s, color .15s; }
+.lay-panes:hover { background: var(--surface-2); color: var(--fg); }
+.lay-panes svg { width: 16px; height: 16px; }
+
+/* An agent touched the panes while they were out of sight. It beats three times and then stays lit until
+   you look. */
+.lay-pulse { color: var(--acc) !important; animation: am-lay-pulse 1.1s var(--ease) 3; }
+button.lay-pulse { border-color: var(--acc-line); background: var(--acc-soft); }
+@keyframes am-lay-pulse { 0% { box-shadow: 0 0 0 0 var(--acc-line); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
+#mseg-count.lay-pulse { border-radius: 99px; padding: 0 5px; background: var(--acc-soft); }

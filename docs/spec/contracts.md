@@ -410,3 +410,17 @@ What the shell decided, and what the captain changed while it was being built. L
 **Tests**
 
 - `open()` also returns `browser`, `context`, `errors` (page errors and `console.error` lines) and `newPage({viewport, hasTouch, path})` for a second window on the same server. `PHONE` is exported. A viewport under 900 px gets `hasTouch` and `isMobile` unless told otherwise.
+
+## T10 as built
+
+What the layout card decided where the sections above left room.
+
+1. **The state.** `localStorage["aimeros.layout"]` is `{split, panes, max}`: `split` a number from 26 to 72 with at most two decimals, `panes` a boolean, `max` `null`, `"left"` or `"right"`. A stored value that is out of range or missing falls back to `46`, `true`, `null`. `--split` on `:root` is that number with `%`.
+2. **`layout` carries a copy of the state** and is emitted on every change, on every pointer move of a divider drag included. It is not emitted at mount, and not when the window crosses 900 px. A feature that sizes itself to its box (the terminal) listens to `layout` or watches its own element, and debounces.
+3. **Body classes.** `panes-off`, `max-left`, `max-right` are on `body` only at 900 px and up. `lay-drag` is on while the divider is dragged, and `layout.css` then lays `#view::after` over the pane as the cover, at `z-index: 20`. Keep `#view::after` free and anything inside `#view` under 20.
+4. **A hidden half is `display: none`** on `#side`, `#left`, `#divider` or `#right`. Nothing is removed or moved. A half that comes back has a new size, and gets no `layout` event of its own beyond the one for the click.
+5. **The buttons** are `#lay-hide` and `#lay-maxr` in `#rtools`, `#lay-panes` and `#lay-maxl` in `#lhead-tools`. `#lay-panes` reads "Panes (n)" for the current space and carries `hidden` while the panes show. A maximize button's `aria-label` is `Maximize` or `Restore`.
+6. **Two clicks clear `max` as well.** Hide panes from a maximized right half lands on sidebar and left. "Panes (n)" from a maximized left half lands on the split. Otherwise restore clears `max` and leaves `panes` alone. `{panes: false, max: "right"}` cannot be stored.
+7. **`Esc` restores** only when `max` is set, nothing in `#overlays` is laid out, and the focus is not in an `input`, `textarea`, `select`, `[contenteditable]` or `.editing`. So `Esc` in the live terminal goes to the terminal. A key pressed inside a pane's iframe never reaches the page.
+8. **The pulse is the class `lay-pulse`.** It goes on for an `act` of kind `pane.open` or `pane.switch` whose `by` is not `"user"` and whose `space` is the selected one: on `#lay-panes` while the panes are hidden, on `#lay-maxl` (then the restore button) while the left half is maximized with the panes on, on `#mseg-count` on the phone in chat. It beats three times and stays lit. It comes off when the right half is back in sight, when the phone switches to panes, and when another space is selected. `.pulse` in `shell.css` is the three working dots and is not this.
+9. **Under 900 px** the stored state is read and not applied, and it is not rewritten. The four buttons exist and are hidden with their slots by `shell.css`.
