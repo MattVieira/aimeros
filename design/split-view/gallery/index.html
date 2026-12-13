@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f13">
+<link rel="icon" href="shots/icon.svg" type="image/svg+xml">
+<title>aimeros layouts A, B, C on the desktop</title>
+<!-- Desktop screenshots of the split-view mockups, laid out for a phone (MNC-353). The shots and
+     shots/shots.json come from shoot.js; this page only arranges them. Nothing here is base64. -->
+<style>
+  :root { --bg: #0e0f13; --bg2: #16171d; --line: rgba(255,255,255,.1); --fg: #ececf1; --fg2: #a6a9b6; --fg3: #72758a; --gold: #f3bf60; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  a { color: var(--gold); text-decoration: none; }
+  header.top { padding: calc(14px + env(safe-area-inset-top)) 16px 8px; }
+  header.top h1 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+  header.top p { margin: 4px 0 0; color: var(--fg2); font-size: 13.5px; }
+  /* the two rows that stay: which view, and which step */
+  nav.bar { position: sticky; top: 0; z-index: 5; background: rgba(14,15,19,.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 8px 12px 0; }
+  .views { display: grid; grid-template-columns: 1fr 1fr 1fr 1.7fr; gap: 4px; background: var(--bg2); border-radius: 12px; padding: 4px; max-width: 560px; }
+  .views button { height: 38px; border-radius: 9px; font-weight: 650; color: var(--fg2); }
+  .views button.on { background: var(--gold); color: #1a1408; }
+  .steps { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px; scrollbar-width: none; }
+  .steps::-webkit-scrollbar { display: none; }
+  .steps button { flex: none; height: 30px; padding: 0 11px; border-radius: 99px; background: var(--bg2); color: var(--fg2); font-size: 13px; white-space: nowrap; }
+  .steps button b { color: var(--fg); margin-right: 5px; }
+  .steps button.on { outline: 1.5px solid var(--gold); color: var(--fg); }
+  main { padding: 4px 12px calc(48px + env(safe-area-inset-bottom)); max-width: 1500px; margin: 0 auto; }
+  .intro { margin: 14px 4px 0; color: var(--fg2); font-size: 14px; }
+  .intro b { color: var(--fg); }
+  .intro .live { display: inline-block; margin-right: 14px; white-space: nowrap; }
+  section.step { scroll-margin-top: 104px; padding-top: 22px; }
+  section.step h2 { margin: 0 4px 10px; font-size: 16px; display: flex; align-items: baseline; gap: 9px; }
+  section.step h2 i { font-style: normal; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; gap: 14px; }
+  figure { margin: 0; min-width: 0; }
+  .shot { display: block; width: 100%; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); }
+  .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; }
+  /* side by side, the letter sits above its shot, never on it: the top-left corner is where each layout differs most */
+  .who { display: flex; align-items: center; gap: 7px; margin: 0 2px 5px; font-size: 12.5px; color: var(--fg3); }
+  .who b { min-width: 22px; height: 22px; border-radius: 6px; background: var(--gold); color: #1a1408; font-size: 12.5px; line-height: 22px; text-align: center; }
+  figcaption, .rowcap { margin: 6px 4px 0; color: var(--fg2); font-size: 13.5px; }
+  .tag { color: var(--fg3); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; margin-right: 7px; white-space: nowrap; }
+  .row { margin-bottom: 18px; }
+  .row .grid { gap: 8px; }
+  .none { display: none; }
+  @media (min-width: 760px) {
+    .layout .grid { grid-template-columns: 1fr 1fr; }
+    .row .grid { grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    .none { display: block; }
+  }
+
+  /* full screen: one shot, pinch or double-tap to zoom, swipe for the next */
+  #lb { position: fixed; inset: 0; z-index: 20; background: #000; display: flex; flex-direction: column; }
+  #lb[hidden] { display: none; }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in; }
+  #stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; will-change: transform; -webkit-user-drag: none; pointer-events: none; }
+  #lbbar { flex: none; padding: 9px 14px calc(10px + env(safe-area-inset-bottom)); background: #0b0c0f; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--fg2); display: flex; gap: 10px; align-items: baseline; }
+  #lbbar .c { flex: 1; min-width: 0; color: var(--fg); }
+  #lbbar .n { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg3); }
+  #lb .rnd { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: rgba(30,31,38,.82); border: 1px solid var(--line); display: grid; place-items: center; font-size: 19px; line-height: 1; }
+  #lbx { top: calc(10px + env(safe-area-inset-top)); right: 12px; }
+  #lbprev, #lbnext { top: 50%; margin-top: -40px; } #lbprev { left: 12px; } #lbnext { right: 12px; }
+  @media (pointer: coarse) { #lbprev, #lbnext { display: none; } }
+  #lb.bare #lbbar, #lb.bare .rnd { display: none; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>aimeros layouts A, B, C on the desktop</h1>
+  <p id="sub">Loading the shots.</p>
+</header>
+<nav class="bar">
+  <div class="views" id="views"><button data-v="a">A</button><button data-v="b">B</button><button data-v="c">C</button><button data-v="all">Side by side</button></div>
+  <div class="steps" id="steps"></div>
+</nav>
+<main id="view"></main>
+
+<div id="lb" hidden>
+  <div id="stage"><img id="lbimg" alt="" draggable="false"></div>
+  <div id="lbbar"><span class="tag" id="lbtag"></span><span class="c" id="lbcap"></span><span class="n" id="lbn"></span></div>
+  <button class="rnd" id="lbx" aria-label="Close">✕</button>
+  <button class="rnd" id="lbprev" aria-label="Previous">‹</button>
+  <button class="rnd" id="lbnext" aria-label="Next">›</button>
+</div>
+
+<script>
+(async () => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const D = await (await fetch('shots/shots.json', { cache: 'no-cache' })).json();
+  const src = (f) => `shots/${f}?v=${D.v}`, ids = Object.keys(D.layouts);
+  $('#sub').textContent = `Each layout in a ${D.size.replace('x', '×')} window, shot from the live mockups on ${D.taken}. Tap a shot to fill the screen, pinch or double-tap to zoom, swipe for the next.`;
+
+  // ---------- the page ----------
+  let seq = [], view = ids.includes(location.hash.slice(1)) ? location.hash.slice(1) : location.hash === '#all' ? 'all' : 'a';
+  const tag = (s) => `<span class="tag">${D.layouts[s.layout].name} ${s.key}</span>`;
+  const fig = (s, who, cap = true) => {
+    const i = seq.push(s) - 1;
+    return `<figure>${who ? `<div class="who"><b>${D.layouts[s.layout].name}</b>${esc(D.layouts[s.layout].title)}</div>` : ''}<button class="shot" data-i="${i}"><img loading="lazy" decoding="async" width="1440" height="900" src="${src(s.thumb)}" alt="${esc(s.caption)}"></button>${cap ? `<figcaption>${tag(s)}${esc(s.caption)}</figcaption>` : ''}</figure>`;
+  };
+  const live = (id) => `<a class="live" href="${D.layouts[id].url}" target="_blank" rel="noopener">Open ${D.layouts[id].name} live ↗</a>`;
+  function draw() {
+    seq = [];
+    const steps = D.steps.filter((st) => D.shots.some((s) => s.step === st.n && (view === 'all' || s.layout === view)));
+    let html;
+    if (view === 'all') {
+      html = `<p class="intro">The same moment in <b>A</b>, <b>B</b> and <b>C</b>, one after the other. ${ids.map(live).join('')}</p>` + steps.map((st) => {
+        const of = D.shots.filter((s) => s.step === st.n), keys = [...new Set(of.map((s) => s.key))];
+        return `<section class="step" id="s${st.n}"><h2><i>${st.n}</i>${esc(st.title)}</h2>${keys.map((k) => {
+          const row = ids.map((id) => of.find((s) => s.layout === id && s.key === k)), have = row.filter(Boolean);
+          const same = have.every((s) => s.caption === have[0].caption);
+          return `<div class="row"><div class="grid">${row.map((s) => (s ? fig(s, true, !same) : '<div class="none"></div>')).join('')}</div>${same ? `<div class="rowcap"><span class="tag">${k}</span>${esc(have[0].caption)}</div>` : ''}</div>`;
+        }).join('')}</section>`;
+      }).join('');
+    } else {
+      const L = D.layouts[view], mine = D.shots.filter((s) => s.layout === view);
+      html = `<p class="intro"><b>${L.name}, ${esc(L.title.toLowerCase())}.</b> ${esc(L.blurb)} ${mine.length} shots. ${live(view)}</p>` + steps.map((st) =>
+        `<section class="step layout" id="s${st.n}"><h2><i>${st.n}</i>${esc(st.title)}</h2><div class="grid">${mine.filter((s) => s.step === st.n).map((s) => fig(s)).join('')}</div></section>`).join('');
+    }
+    $('#view').innerHTML = html;
+    $('#steps').innerHTML = steps.map((st) => `<button data-s="${st.n}"><b>${st.n}</b>${esc(st.title)}</button>`).join('');
+    $$('#views button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
+    mark();
+  }
+  // the step under the sticky bar: it is what the chips light up, and where a change of view lands
+  const HEAD = 110;
+  const cur = () => { let c = null; for (const s of $$('section.step')) if (s.getBoundingClientRect().top <= HEAD + 8) c = s; return c; };
+  function mark() {
+    const c = cur() || $('section.step'); if (!c) return;
+    $$('#steps button').forEach((b) => { const on = 's' + b.dataset.s === c.id; if (on && !b.classList.contains('on')) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' }); b.classList.toggle('on', on); });
+  }
+  addEventListener('scroll', mark, { passive: true });
+  $('#views').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b || b.dataset.v === view) return;
+    const at = cur(); view = b.dataset.v; history.replaceState(null, '', '#' + view); draw();
+    const to = at && document.getElementById(at.id); if (to) scrollTo({ top: to.getBoundingClientRect().top + scrollY - HEAD + 8, behavior: 'instant' }); else scrollTo({ top: 0, behavior: 'instant' });
+    mark();
+  };
+  $('#steps').onclick = (e) => { const b = e.target.closest('button'); if (b) document.getElementById('s' + b.dataset.s).scrollIntoView(); };
+  $('#view').onclick = (e) => { const b = e.target.closest('.shot'); if (b) open(+b.dataset.i); };
+  draw();
+
+  // ---------- full screen ----------
+  // One <img>, moved with a transform. s is the zoom, (x, y) the offset from centre. A point p on
+  // screen shows the image point q where p = centre + (x, y) + s * q, and every gesture below keeps
+  // the q under the fingers where it was.
+  const lb = $('#lb'), stage = $('#stage'), im = $('#lbimg'), MAX = 8;
+  let at = 0, s = 1, x = 0, y = 0, g = null, lastTap = { t: 0, x: 0, y: 0 }, tapTimer;
+  const pts = new Map();
+  const centre = () => { const r = stage.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const clamp = () => {
+    const mx = Math.max(0, (im.offsetWidth * s - stage.clientWidth) / 2), my = Math.max(0, (im.offsetHeight * s - stage.clientHeight) / 2);
+    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+  };
+  const paint = (anim) => { im.style.transition = anim ? 'transform .2s ease-out' : 'none'; im.style.transform = `translate(${x}px,${y}px) scale(${s})`; stage.style.cursor = s > 1 ? 'grab' : 'zoom-in'; };
+  const zoomAt = (p, to) => { const c = centre(), q = { x: (p.x - c.x - x) / s, y: (p.y - c.y - y) / s }; s = Math.max(1, Math.min(MAX, to)); x = p.x - c.x - s * q.x; y = p.y - c.y - s * q.y; if (s === 1) x = y = 0; clamp(); };
+  function show(i, dir = 0) {
+    at = i; const sh = seq[at]; s = 1; y = 0;
+    // the 1440 copy is already on the page, so it shows at once; the 2880 one replaces it when it lands
+    im.src = src(sh.thumb); const full = new Image(); full.onload = () => { if (seq[at] === sh) im.src = full.src; }; full.src = src(sh.file);
+    $('#lbtag').textContent = `${D.layouts[sh.layout].name} ${sh.key}`; $('#lbcap').textContent = sh.caption; $('#lbn').textContent = `${at + 1} / ${seq.length}`;
+    if (dir) { x = dir * stage.clientWidth; paint(false); im.getBoundingClientRect(); }
+    x = 0; paint(!!dir);
+    [seq[at + 1], seq[at - 1]].forEach((n) => { if (n) new Image().src = src(n.thumb); });
+  }
+  const go = (d) => { if (seq[at + d]) show(at + d, d); else { x = y = 0; paint(true); } };
+  function open(i) { lb.hidden = false; lb.classList.remove('bare'); document.body.style.overflow = 'hidden'; history.pushState({ lb: 1 }, ''); show(i); }
+  // closing is always a step back in history, so the phone's back gesture closes it too
+  const close = () => history.back();
+  addEventListener('popstate', () => { if (lb.hidden) return; lb.hidden = true; document.body.style.overflow = ''; pts.clear(); g = null; const b = $(`.shot[data-i="${at}"]`); if (b) b.scrollIntoView({ block: 'center', behavior: 'instant' }); });
+  $('#lbx').onclick = close; $('#lbprev').onclick = () => go(-1); $('#lbnext').onclick = () => go(1);
+  addEventListener('keydown', (e) => { if (lb.hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+
+  const one = (e) => ({ kind: s > 1 ? 'pan' : 'swipe', x0: e.clientX, y0: e.clientY, sx: x, sy: y, moved: false });
+  const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), m: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } }; };
+  stage.addEventListener('pointerdown', (e) => {
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, e);
+    if (pts.size === 1) g = one(e);
+    else if (pts.size === 2) { const t = two(), c = centre(); g = { kind: 'pinch', d0: t.d, s0: s, q: { x: (t.m.x - c.x - x) / s, y: (t.m.y - c.y - y) / s } }; }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, e);
+    if (g.kind === 'pinch') { if (pts.size < 2) return; const t = two(), c = centre(); s = Math.max(1, Math.min(MAX, g.s0 * t.d / g.d0)); x = t.m.x - c.x - s * g.q.x; y = t.m.y - c.y - s * g.q.y; clamp(); return paint(false); }
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0; if (Math.hypot(dx, dy) > 7) g.moved = true; if (!g.moved) return;
+    if (g.kind === 'pan') { x = g.sx + dx; y = g.sy + dy; clamp(); }
+    else if (Math.abs(dx) >= Math.abs(dy)) { x = dx; y = 0; } else { x = 0; y = Math.max(0, dy); }
+    paint(false);
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); const was = g; if (!was) return;
+    if (was.kind === 'pinch') {
+      // one finger left on the glass carries on as a pan, and must not count as a tap when it lifts
+      if (s < 1.06) { s = 1; x = y = 0; paint(true); }
+      const r = [...pts.values()][0]; g = r ? { ...one(r), moved: true } : null; return;
+    }
+    if (pts.size) return; g = null;
+    const dx = e.clientX - was.x0, dy = e.clientY - was.y0;
+    if (was.moved) {
+      if (was.kind === 'swipe') { if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); else if (dy > 110 && dy > Math.abs(dx)) close(); else { x = y = 0; paint(true); } }
+      return;
+    }
+    const now = Date.now(), p = { x: e.clientX, y: e.clientY };
+    if (now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { clearTimeout(tapTimer); lastTap.t = 0; zoomAt(p, s > 1 ? 1 : 3); paint(true); }
+    else { lastTap = { t: now, ...p }; tapTimer = setTimeout(() => lb.classList.toggle('bare'), 330); }   // a lone tap hides the caption and buttons
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt({ x: e.clientX, y: e.clientY }, s * Math.exp(-e.deltaY * 0.0022)); paint(false); }, { passive: false });
+  // Safari would otherwise zoom the whole page under the gesture
+  ['gesturestart', 'gesturechange'].forEach((n) => lb.addEventListener(n, (e) => e.preventDefault()));
+  addEventListener('resize', () => { if (!lb.hidden) { clamp(); paint(false); } });
+})();
+</script>
+</body>
+</html>
