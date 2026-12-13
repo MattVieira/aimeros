@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test"
+    "test": "node --test 'test/*.test.js'",
+    "e2e": "node --test --test-concurrency=1 'test/e2e/*.e2e.js'"
   },
   "engines": {
     "node": ">=22.9"
@@ -27,5 +28,8 @@
   },
   "bin": {
     "aimeros": "bin/aimeros"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

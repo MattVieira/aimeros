@@ -42,6 +42,7 @@ async function refresh() {
   try {
     terminals = (await hc.call('terminal.list', {})).terminals;
     broadcast({ type: 'terminals', terminals: terminals.map(view) });
+    stateSoon();
   } catch (e) { console.error('refresh', e.message); }
 }
 refresh();
@@ -56,6 +57,24 @@ function saveSays() { fs.writeFileSync(SAY_FILE, says.map((s) => JSON.stringify(
 // ---- websockets: one for list/chat pushes, one per pty ----
 const clients = new Set();
 function broadcast(msg) { const s = JSON.stringify(msg); for (const c of clients) if (c.readyState === 1) c.send(s); }
+
+// ---- spaces: herdr's doc + the terminals + aimeros's own store, as one state ----
+const store = require('./lib/store').open(STATE);
+const herdr = require('./lib/herdr').create({ hc });
+const model = require('./lib/model').create({ herdr, store, terminals: () => terminals, says: () => says });
+const routes = require('./lib/routes').create({ hc, store, herdr, model, terminals: () => terminals, broadcast, refresh, STATE, ROOT: __dirname });
+let stateTimer, stateRev = 0;
+function stateSoon() {
+  clearTimeout(stateTimer);
+  stateTimer = setTimeout(() => {
+    const state = model.state();
+    if (state.rev === stateRev) return;
+    stateRev = state.rev;
+    broadcast({ type: 'state', state });
+  }, 80);
+}
+herdr.on('change', stateSoon);
+store.on('change', stateSoon);
 
 const transcripts = new Map(); // path -> Transcript
 const switching = new Set();
@@ -240,6 +259,7 @@ const server = http.createServer(async (req, res) => {
       const out = await r.json();
       return json(res, r.ok ? 200 : 502, r.ok ? { text: (out.text || '').trim(), language: out.language } : out);
     }
+    if (await routes.handle(req, res, url)) return;
     json(res, 404, { error: 'not found' });
   } catch (e) {
     console.error(req.url, e);
@@ -256,6 +276,7 @@ server.on('upgrade', (req, sock, head) => {
 function liveSocket(ws) {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'terminals', terminals: terminals.map(view) }));
+  ws.send(JSON.stringify({ type: 'state', state: model.state() }));
   ws.on('message', (m) => {
     try {
       const msg = JSON.parse(m);

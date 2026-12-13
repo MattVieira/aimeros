@@ -1,0 +1,135 @@
+// A scratch herdr-core, seeded, with a real aimeros server on it (docs/spec/contracts.md, "Tests").
+// Nothing here reaches the captain's core: the scratch env replaces this process's own before any `hc` starts.
+const { spawn, execFileSync } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const net = require('net');
+const path = require('path');
+const { Hc } = require('../../lib/hc');
+
+const ROOT = path.join(__dirname, '..', '..');
+const hex = () => crypto.randomBytes(16).toString('hex');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// lib/hc.js restarts its `hc connect` when it exits; a test has to end it for good.
+function closeHc(hc) {
+  hc.proc.removeAllListeners('exit');
+  hc.proc.kill();
+}
+
+// core(): a private herdr-core and a client on it. It starts on first use.
+async function core() {
+  // Short on purpose: the core's socket path has to fit in 108 bytes.
+  const dir = fs.mkdtempSync('/tmp/am-');
+  for (const d of ['state', 'config', 'run']) fs.mkdirSync(path.join(dir, d));
+  const session = 'am' + crypto.randomBytes(4).toString('hex');
+  for (const k of Object.keys(process.env)) if (k.startsWith('HC_')) delete process.env[k];
+  Object.assign(process.env, {
+    HC_SESSION: session,
+    XDG_STATE_HOME: path.join(dir, 'state'), XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_RUNTIME_DIR: path.join(dir, 'run'),
+  });
+  const env = { ...process.env };
+  const hc = new Hc();
+  await hc.call('server.status', {});
+  if (!fs.existsSync(path.join(dir, 'run', 'herdr-core', `${session}.sock`))) {
+    closeHc(hc);
+    throw new Error('the scratch core did not start where it should: refusing to go on');
+  }
+  let stopped = false;
+  async function stop() {
+    if (stopped) return;
+    stopped = true;
+    try {
+      const { terminals } = await hc.call('terminal.list', {});
+      await Promise.all(terminals.map((t) => hc.call('terminal.kill', { terminal: t.address }).catch(() => {})));
+    } catch {}
+    closeHc(hc);
+    try { execFileSync('hc', ['server', 'stop'], { env, stdio: 'ignore', timeout: 10000 }); } catch {}
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  return { hc, env, dir, stop };
+}
+
+function freePort() {
+  return new Promise((ok, no) => {
+    const s = net.createServer();
+    s.on('error', no);
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
+  });
+}
+
+async function boot({ spaces: want = [{ name: '📦 Export', tabs: 1 }] } = {}) {
+  const c = await core();
+  const { hc } = c;
+  const folder = path.join(c.dir, 'work');
+  const stateDir = path.join(c.dir, 'aimeros');
+  fs.mkdirSync(folder);
+  let server;
+  let log = '';
+  async function stop() {
+    if (server && server.exitCode == null) {
+      const gone = new Promise((r) => server.once('exit', r));
+      server.kill();
+      await gone;
+    }
+    await c.stop();
+  }
+  try {
+    const doc = { spaces: [] };
+    const spaces = [];
+    for (const w of want) {
+      const sp = { id: `sp${hex()}`, name: w.name, folder, tabs: [] };
+      const seeded = { id: sp.id, name: sp.name, folder, tabs: [] };
+      for (let n = 1; n <= (w.tabs == null ? 1 : w.tabs); n++) {
+        const id = `tb${hex()}`;
+        const t = await hc.call('terminal.run', {
+          argv: ['bash'], cwd: folder, keep: true, no_parent: true,
+          labels: { 'herdr.space': sp.id, 'herdr.tab': id, where: `${w.name} / ${n}` },
+        });
+        sp.tabs.push({ id, name: '', root: { id, type: 'row', children: [{ id: `p${hex()}`, type: 'block', content: { terminal: t.address } }] } });
+        seeded.tabs.push({ id, terminal: t.address });
+      }
+      doc.spaces.push(sp);
+      spaces.push(seeded);
+    }
+    await hc.call('doc.set', { name: 'herdr-app', value: doc, version: 0 });
+
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const env = {
+      ...c.env, AIMEROS_PORT: String(port), AIMEROS_HOST: '127.0.0.1', AIMEROS_STATE: stateDir,
+      AIMEROS_HC_STATE: path.join(c.dir, 'state', 'herdr-core'), AIMEROS_URL: url,
+    };
+    server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    server.stdout.on('data', (d) => { log += d; });
+    server.stderr.on('data', (d) => { log += d; });
+
+    const reply = async (r) => {
+      const text = await r.text();
+      let out;
+      try { out = JSON.parse(text); } catch { out = text; }
+      if (!r.ok) throw Object.assign(new Error((out && out.error) || `${r.status}`), { status: r.status, body: out });
+      return out;
+    };
+    const get = (p) => fetch(url + p).then(reply);
+    const api = (p, body) => fetch(url + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(reply);
+
+    // Up means: it answers, and it has seen the seeded doc and every seeded terminal.
+    const tabs = spaces.reduce((n, s) => n + s.tabs.length, 0);
+    for (let i = 0; ; i++) {
+      if (server.exitCode != null) throw new Error(`aimeros exited ${server.exitCode}:\n${log}`);
+      try {
+        const s = await get('/api/state');
+        if (s.spaces.length === spaces.length && s.spaces.reduce((n, sp) => n + sp.convs.length, 0) === tabs) break;
+      } catch {}
+      if (i > 300) throw new Error(`aimeros did not come up:\n${log}`);
+      await sleep(50);
+    }
+    return { url, spaces, hc, api, get, env, stateDir, folder, stop, log: () => log };
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+}
+
+module.exports = { boot, core, closeHc };

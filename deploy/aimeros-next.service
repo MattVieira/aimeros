@@ -1,0 +1,15 @@
+[Unit]
+Description=aimeros: web window onto herdr-core (preview of master on 127.0.0.1:7331, tailnet via tailscale serve :10001)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/repos/aimeros
+ExecStart=/usr/bin/env node server.js
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=AIMEROS_PORT=7331
+Environment=AIMEROS_STATE=%h/.local/state/aimeros-next
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
