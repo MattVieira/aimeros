@@ -1,0 +1,40 @@
+/* The aim line and the settings sheet. Lifted from design/split-view/shared/base.css and a/index.html. */
+
+/* ---------- the aim: one optional line, kept in view under the left header ---------- */
+#aim { border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--acc-soft), transparent 75%); }
+.aimline { display: flex; align-items: center; gap: 8px; min-width: 0; height: 40px; padding: 0 14px; font-size: 13.5px; }
+.aimline svg { width: 16px; height: 16px; color: var(--acc); }
+.aimline .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.aimline .t.empty { color: var(--fg-3); font-weight: 450; cursor: text; }
+.aimline .t.empty:hover { color: var(--fg-2); }
+.aimline .t.editing { flex: 1; }
+.aimline .t.editing:empty::before { content: "Add an aim"; color: var(--fg-3); }
+
+/* ---------- settings: themes ---------- */
+#settings .mb { padding: 0 12px 16px; }
+#settings .sec { padding: 8px 4px 8px; }
+#settings .seg { display: flex; background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+#settings .seg button { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#settings .seg button.on { background: var(--surface-3); color: var(--fg); }
+#settings .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* each card carries its own theme inline, so it previews itself */
+#settings .th { position: relative; display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 10px; border-radius: 12px; text-align: left; background: var(--bg); color: var(--fg); border: 1px solid var(--line-2); min-width: 0; }
+#settings .th .pv { display: flex; gap: 5px; align-items: center; }
+#settings .th .pv i { height: 8px; border-radius: 9px; background: var(--surface-3); flex: 1; }
+#settings .th .pv i:first-child { background: var(--acc); flex: none; width: 22px; }
+#settings .th .pv i:last-child { background: var(--fg-3); flex: none; width: 14px; }
+#settings .th .tn { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 18px; }
+#settings .th .ck { position: absolute; right: 9px; bottom: 9px; width: 15px; height: 15px; color: var(--acc); stroke-width: 2.6; display: none; }
+#settings .th.on { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
+#settings .th.on .ck { display: block; }
+/* the desk: a panel on the right edge. The phone keeps .msheet's rise from the bottom, cut short so the
+   window stays in view above it. */
+@media (min-width: 900px) {
+  #settings { left: auto; right: 12px; top: 12px; bottom: 12px; width: 336px; max-height: none; border-radius: 18px; border: 1px solid var(--line-2); box-shadow: 0 18px 50px var(--shadow); animation: am-pop .16s var(--ease); }
+  #settings .grab { display: none; }
+  #settings .mh { padding-top: 12px; }
+}
+@media (max-width: 899px) {
+  #settings { max-height: 64dvh; }
+  #settings .seg button { height: 40px; }
+}
