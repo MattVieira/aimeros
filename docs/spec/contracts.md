@@ -1,0 +1,286 @@
+# aimeros build contracts
+
+The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
+
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service)
+
+## Build rules
+
+1. **Own files only.** Each card lists the files it owns. Write those. Read anything.
+2. **Today's UI is frozen until cutover.** Leave `public/index.html`, `public/app.js`, `public/app.css`, `public/manifest.json` and `public/logo/` byte-identical. The live service serves them from disk on every request, so an edit there reaches the captain the moment you push.
+3. **Master always boots.** `node server.js` must start and serve today's UI at `/` after every push. Run `npm test` before you push.
+4. **Start with `npm ci`.** A fresh worktree has no `node_modules`. It compiles node-pty and takes about a minute.
+5. **Tests run on a scratch hc core,** through `test/helpers/core.js`. The captain's core is for reading and for the real-run proof only.
+6. **On the preview, write only what you can undo, then undo it.** The preview talks to the captain's real herdr. A proof may create one tab or one pane named `am-proof` and must remove it.
+7. **Asset URLs in `public/next/` are absolute** (`/next/core.js`, `/next/css/panes.css`), so the same `index.html` works at `/next/` now and at `/` after cutover.
+8. **No new runtime dependencies.** `marked`, `dompurify`, `@xterm/xterm`, `ws` and `node-pty` are there. `playwright-core` is the one dev dependency.
+9. **Every colour is a theme token** (`var(--bg)`, `var(--acc)`, …). A hard-coded colour breaks per-space themes.
+10. **Words.** The UI says pane for the right side and tab for herdr's tabs on the left. It says aim, never goal.
+11. **`aimeros say` works at every commit.** `~/.local/bin/aimeros` is a symlink to `bin/aimeros` in the live checkout, so a push to that file is what every agent on the machine runs a second later, against the old server on 7330.
+
+## The state
+
+One snapshot, built by `lib/model.js`, served at `GET /api/state` and pushed on `/live`. The client renders from it and keeps no copy of its own.
+
+```js
+{
+  rev: 42,                                   // goes up on every change
+  theme: "aimeros",                          // the global theme key
+  spaces: [{
+    id: "sp923738e6…", name: "📦 Export", folder: "~/repos/exporter",   // herdr
+    aim: "Export 50k images in under 30 s",  // aimeros; "" when unset
+    theme: "dracula",                        // aimeros; null means the global one
+    tabs: [                                  // herdr's order
+      { id: "tb994489…", name: "", terminal: "t1j" }     // terminal: first terminal block, or null
+    ],
+    convs: [                                 // depth-first: each tab's terminal, then its descendants
+      { address: "t1j", tab: "tb994489…", parent: null, depth: 0,
+        title: "Faster export",              // see "titles" below
+        agent: "claude-code",                // "claude-code" | "codex" | null (a shell)
+        state: "live",                       // "live" | "finished"
+        status: "working",                   // "working" | "blocked" | "done" | "idle" | "error" | null
+        status_ms: 1797085061199, says: 0, cwd: "~/repos/exporter", fg: "claude" },
+      { address: "t4f", tab: null, parent: "t1j", depth: 1, … }
+    ],
+    panes: [
+      { id: "p3k9x2", kind: "md",            // "md" | "html" | "image" | "text" | "url"
+        title: "plan.md",
+        path: "~/repos/exporter/docs/plan.md",   // files; null for url
+        url: null,                           // url panes; null for files
+        frameable: null,                     // url panes: true | false | null (not checked yet, or the check failed)
+        reason: null,                        // why not frameable, e.g. "x-frame-options: deny"
+        by: "t1j" }                          // the terminal that opened it, or "user"
+    ],
+    active: "p3k9x2"                         // or null
+  }],
+  loose: [ /* convs of live terminals that belong to no space, depth 0 */ ]
+}
+```
+
+- **A terminal's space** is its `herdr.space` label, else its nearest ancestor's (walk `parent`). `model.spaceOf(address)` returns the space id or null.
+- **Titles.** For a conversation: the label `aimeros.title`, else `tabs[].name` when it is a tab's terminal and the name is not empty, else the terminal's `name`, else its `title` unless that looks like `user@host:…`, else "Claude Code" or "Codex", else `fg`, else the address.
+- **A space's status** is derived in the client: blocked if any conversation is blocked, else working if any is working.
+
+## Store (`lib/store.js`)
+
+aimeros's own state. One append-only file, `<AIMEROS_STATE>/state.jsonl`, one op per line, folded in memory at start. `say.jsonl` stays as it is.
+
+```js
+const { open, reduce, empty } = require('./lib/store');
+const store = open(dir);        // reads and folds the file; creates it on first write
+store.state                     // { theme, spaces: { [spaceId]: { aim, theme, panes: [], active } } }
+store.apply(op)                 // validates, appends {ts, ...op}, folds, emits "change"; returns the new state
+store.on('change', fn)
+reduce(state, op)               // pure; returns the next state; an unknown op returns state unchanged
+```
+
+| op | fields | effect |
+|---|---|---|
+| `theme` | `theme` | the global theme |
+| `space.aim` | `space, aim` | `aim` is trimmed, one line, at most 200 chars; `""` clears |
+| `space.theme` | `space, theme` | `null` clears |
+| `pane.open` | `space, pane: {id, kind, title, path, url, by}`, `background?` | appends; becomes active unless `background` |
+| `pane.switch` | `space, id` | |
+| `pane.close` | `space, id` | the neighbour to the right becomes active, else the one to the left |
+| `pane.rename` | `space, id, title` | |
+| `pane.order` | `space, ids` | ids it does not name keep their relative order at the end |
+| `pane.patch` | `space, id, patch: {frameable, reason}` | |
+| `snapshot` | `state` | replaces everything; written by compaction |
+
+`open` compacts when the file passes 2000 lines: it writes one `snapshot` line to a temp file and renames it over.
+
+## herdr (`lib/herdr.js`)
+
+The only code that reads or writes the `herdr-app` document.
+
+```js
+const herdr = require('./lib/herdr').create({ hc });   // hc: a lib/hc.js client
+herdr.doc                      // the latest value; { spaces: [] } when the doc is null
+herdr.version
+await herdr.ready
+await herdr.mutate((doc) => {  // doc.get → your edit on a deep clone → doc.set(version)
+  doc.spaces[0].name = '📦 Export';
+  return anything;             // mutate resolves to this
+});                            // on kind "conflict" it re-reads and retries, 5 times, then throws
+herdr.on('change', fn)         // after every re-read that changed the version
+herdr.newTab(terminal)         // → { id: "am-<uuid>", name: "", root: { id, type: "row", children: [{ id: "p<32 hex>", type: "block", content: { terminal } }] } }
+```
+
+- It follows changes on its own `hc connect` line with `events.subscribe {docs: ["herdr-app"]}`. The event is `{type: "doc", data: {name, version}}` and carries no value, so it re-reads with `doc.get`. It also re-reads every 15 s.
+- `mutate` keeps every field it did not touch, and throws `{status: 409}` when `doc.spaces` is not an array.
+- A new terminal for a tab is started with `terminal.run {argv, cwd: space.folder, keep: true, no_parent: true, labels: {"herdr.space": spaceId, "herdr.tab": tabId, where: "<space name> / <n>"}}`, where `n` is the tab's position counted from 1. Empty `argv` starts a shell.
+
+## Routes
+
+Today's routes in `server.js` stay as they are. New ones live in `lib/routes/<feature>.js`, loaded at boot in file-name order:
+
+```js
+// lib/routes/panes.js
+module.exports = (ctx) => {
+  ctx.route('POST', '/api/pane/open', async ({ body, url, req, res }) => {
+    const space = ctx.spaceFor(body);          // throws {status: 404, message} when it finds none
+    …
+    return { id };                             // a returned object is sent as 200 JSON
+  });
+  ctx.route('GET', '/pane/*', async ({ url, req, res }) => { … res.end(…) });   // or write res yourself and return undefined
+};
+```
+
+`ctx` holds: `route(method, path, handler)`, `hc`, `store`, `herdr`, `model` (`model.state()`, `model.spaceOf(address)`), `spaceFor({space, terminal})`, `terminals()` (the raw `terminal.list` array), `broadcast(msg)`, `act(kind, space, extra)`, `refresh()` (re-list terminals now), `STATE` (the state dir), `ROOT` (the repo root).
+
+- `path` is an exact path, or a prefix ending in `/*`.
+- `body` is the parsed JSON body of a POST, `{}` when empty.
+- A thrown error with `status` becomes that status with `{error: message}`. Anything else is a 500.
+- **Guard.** Every non-GET request that carries an `Origin` header whose host is not the request's `Host` gets a 403. The loader applies it. The CLI sends no `Origin`.
+- **`spaceFor({space, terminal})`.** `space` matches a space id, or a name exactly, or a name with its leading emoji dropped, case-insensitive. Otherwise `terminal` is resolved with `model.spaceOf`. Neither matching is a 404 with the message `not in a space: pass --space`.
+- **`act(kind, space, extra)`** broadcasts `{type: "act", act: {kind, space, by, ...extra}}`. Routes call it after a change an agent may have made, with `by` set to `body.terminal` or `"user"`.
+
+| Route | Card | Body or query | Returns |
+|---|---|---|---|
+| `GET /api/state` | T1 | | the state |
+| `POST /api/theme` | T1 | `{theme}` | `{ok}` |
+| `POST /api/space/aim` | T1 | `{space\|terminal, aim}` | `{space, aim}` |
+| `POST /api/space/theme` | T1 | `{space, theme}` | `{ok}` |
+| `GET /api/space/show` | T1 | `?space=` or `?terminal=` | that space's object from the state |
+| `GET /next/*` | T1 | | files under `public/next/` |
+| `POST /api/space/rename` | T3 | `{space, name}` | `{ok}` |
+| `POST /api/space/order` | T3 | `{ids}` | `{ok}` |
+| `POST /api/space/new` | T3 | `{name, folder}` | `{id, tab, terminal}` |
+| `POST /api/tab/new` | T3 | `{space, run}`; `run` is `"shell"`, `"claude"` or `"codex"` | `{tab, terminal}` |
+| `POST /api/tab/rename` | T3 | `{space, tab, name}` | `{ok}` |
+| `POST /api/tab/order` | T3 | `{space, ids}` | `{ok}` |
+| `POST /api/tab/close` | T3 | `{space, tab}` | `{ok}` |
+| `POST /api/conv/rename` | T3 | `{terminal, title}` | `{ok}` |
+| `POST /api/pane/open` | T4 | `{space\|terminal, target, title?, background?}` | `{id, existed}` |
+| `GET /api/pane/list` | T4 | `?space=` or `?terminal=` | `{space, active, panes}` |
+| `POST /api/pane/switch` | T4 | `{space\|terminal, pane}` | `{id}` |
+| `POST /api/pane/close` | T4 | `{space\|terminal, pane}` | `{id}` |
+| `POST /api/pane/rename` | T4 | `{space\|terminal, pane, title}` | `{id}` |
+| `POST /api/pane/order` | T4 | `{space, ids}` | `{ok}` |
+| `GET /pane/<id>/raw` | T4 | | the pane's file |
+| `GET /pane/<id>/f/<relpath>` | T4 | | a file under the pane file's folder |
+| `GET /api/files` | T4 | `?space=&q=` | `{folder, files: ["docs/plan.md", …]}` |
+
+`pane` in a body is a pane id, or a title that matches exactly one pane of the space. No match is a 404. Two matches is a 409 that lists the ids.
+
+## The live socket
+
+`/live` is today's WebSocket. It keeps sending `terminals`, `chat`, `items`, `meta` and `say`, and keeps taking `{type: "watch", t}`. It gains:
+
+| Message | When |
+|---|---|
+| `{type: "state", state}` | on connect, and after any change to the herdr doc, the terminal list or the store, debounced 80 ms |
+| `{type: "act", act: {kind, space, by, …}}` | after a route changed something. `kind` is the op name (`pane.open`, `pane.switch`, `pane.close`, `space.aim`, …). Pane kinds add `pane` (the id) and `title` |
+| `{type: "pane.changed", space, id}` | the file behind a pane changed on disk |
+
+## Client (`public/next/`)
+
+ES modules, no bundler. `index.html` loads the vendor scripts (`/marked.js`, `/purify.js`, `/xterm.js`, `/addon-fit.js`), every stylesheet in `css/`, and `main.js`. `main.js` opens the socket, waits for the first state, calls `mount(AM)` on every feature module, then sets `document.body.dataset.ready = "1"`. Tests wait for that.
+
+```js
+// public/next/features/panes.js
+export function mount(AM) {
+  AM.on('state', render);
+  AM.on('select', render);
+  render();
+}
+```
+
+`AM`, from `core.js`:
+
+| Member | What it is |
+|---|---|
+| `AM.state` | the latest state |
+| `AM.terminals` | the latest `terminals` message, as today's chat code expects it |
+| `AM.sel` | `{space, conv, mode}`. `conv` is a terminal address, `mode` is `"chat"` or `"term"`. Mirrored in the hash as `#/s/<space>/<conv>/<mode>` |
+| `AM.select({space?, conv?, mode?})` | changes the selection and emits `select`. Picking a space restores the conversation last seen there |
+| `AM.space()`, `AM.conv()` | the selected space and conversation objects, or null |
+| `AM.on(event, fn)`, `AM.emit(event, data)` | events: `state`, `select`, `act`, `pane.changed`, `live` (every raw socket message), `theme` (`{key, ...AM.ui.themes[key]}` for the effective theme, so a key added to the table reaches every listener), `layout`, `phone` (`"chat"` or `"panes"`), `settings.open` |
+| `AM.api(path, body)` | POSTs JSON and resolves to the parsed reply. On a failure it shows a toast with the server's message and rejects |
+| `AM.get(path)` | GETs JSON |
+| `AM.send(msg)` | sends on the live socket |
+| `AM.ui.esc`, `icon(name)`, `toast(text)`, `isPhone()`, `glyph(name)`, `label(name)`, `sheet(el)`, `closeOverlays()` | helpers, lifted from `design/split-view/shared/base.js` |
+| `AM.ui.themes`, `AM.ui.themeVars(key)`, `AM.ui.themeOf(space)` | the theme table and the inline style that applies one |
+| `AM.ui.rename.register(kind, {get(id), set(id, value), to})` | makes `[data-rename="<kind>:<id>"]` elements renameable. `to` is the toast: `"to herdr"` or `"in aimeros"` |
+| `AM.ui.reorder.register(list, {commit(ids), to})` | makes the children of `[data-reorder="<list>"]` that carry `data-rid` draggable |
+| `AM.phone(mode)` | on the phone, shows `"chat"` or `"panes"` |
+
+Slots in `index.html`. A feature fills its own and leaves the rest:
+
+| Slot | Owner |
+|---|---|
+| `#side` with `#tree`, `#loose`, `#sidefoot` | sidebar (T2, then T7) |
+| `#left` | the left half's frame (T2) |
+| `#tabstrip` | tabs (T7) |
+| `#lhead` | the conversation's header: icon, title, sub-line, chat/terminal toggle, menu (T6) |
+| `#lhead-tools` | layout buttons on the left (T10) |
+| `#aim` | the aim line (T9) |
+| `#lbody` | chat and terminal (T6) |
+| `#divider` | T10 |
+| `#right` | the right half's frame (T2) |
+| `#panestrip`, `#addr`, `#view` | panes (T8) |
+| `#rtools` | layout buttons on the right (T10) |
+| `#overlays` | sheets and pickers. Anyone appends, and removes what it appended |
+
+A feature that needs a control inside another feature's slot appends its own element there from its own module.
+
+## CLI (`bin/aimeros`)
+
+Node, no dependencies. It talks HTTP to `AIMEROS_URL` (default `http://127.0.0.1:7330`).
+
+```
+aimeros pane open <path|url> [--title <t>] [--background] [--space <s>]    prints the pane id
+aimeros pane list [--json] [--space <s>]
+aimeros pane switch <id|title> [--space <s>]
+aimeros pane close <id|title> [--space <s>]
+aimeros space aim [--space <s>]                 prints the aim line
+aimeros space aim set "<line>" [--space <s>]
+aimeros space aim clear [--space <s>]
+aimeros space show [--json] [--space <s>]
+aimeros say "<text>" [--to <terminal>]
+aimeros --skill                                  prints docs/agents.md
+aimeros skill install [--dir <skills dir>]       writes <dir>/aimeros/SKILL.md; default dir ~/.claude/skills
+```
+
+- Every space-scoped call sends `space` when `--space` or `$AIMEROS_SPACE` is set, else `terminal: $HC_TERMINAL_ID`. With neither it exits 2 and says `aimeros: no space: run inside herdr or pass --space`.
+- A target that does not start with `http://` or `https://` is a path, resolved against the cwd before it is sent.
+- Exit 0 on success, 1 when the server refuses (its message on stderr), 2 on a usage error.
+
+## Tests
+
+```js
+// test/helpers/core.js: a scratch herdr-core, seeded, with a real aimeros server on it
+const { boot } = require('./helpers/core');
+const t = await boot({ spaces: [{ name: '📦 Export', tabs: 2 }, { name: '⌨️ Review', tabs: 1 }] });
+t.url                      // "http://127.0.0.1:<port>"
+t.spaces                   // [{ id, name, folder, tabs: [{ id, terminal }] }]
+t.hc                       // a lib/hc.js client on the scratch core
+await t.api('/api/pane/open', { space: t.spaces[0].id, target: file })   // POST JSON → parsed reply; throws with .status on failure
+await t.get('/api/state')
+t.env                      // the env to give a child process (the CLI) so it reaches this server and this core
+t.stateDir, t.folder       // aimeros's state dir; a temp folder that is each seeded space's folder
+await t.stop()             // kills the server, stops the scratch core, removes the temp dirs
+```
+
+```js
+// test/e2e/harness.js: the same, plus a browser
+const { open } = require('./harness');
+const t = await open({ spaces: […], viewport: { width: 1440, height: 900 } });   // everything boot() returns, plus:
+t.page                     // a playwright Page on `${t.url}/next/`, after body[data-ready] is set
+```
+
+- Unit and HTTP tests are `test/<feature>.test.js` and run under `npm test`. Browser tests are `test/e2e/<feature>.e2e.js` and run under `npm run e2e`.
+- The phone viewport is `{ width: 390, height: 844 }` with `hasTouch: true`.
+- Each seeded tab runs `bash`. A test that needs a chat seeds it through `aimeros say`, which needs no agent.
+- A scratch core is `HC_SESSION=<unique>` plus `XDG_STATE_HOME`, `XDG_CONFIG_HOME` and `XDG_RUNTIME_DIR` under a temp dir, with every other `HC_*` variable removed from the env. It starts on first use. Keep the temp dir path short (`/tmp/am-XXXXXX`): the core's socket path has to fit in 108 bytes.
+
+## The preview service
+
+`deploy/aimeros-next.service` runs master from `~/repos/aimeros` on `127.0.0.1:7331` with `AIMEROS_STATE=~/.local/state/aimeros-next`. A push to master updates that checkout, and the process keeps the code it started with.
+
+```sh
+systemctl --user restart aimeros-next        # after your push, to run what you pushed
+curl -s http://127.0.0.1:7331/api/state | head -c 300
+```
+
+The new UI is at http://127.0.0.1:7331/next/ and on the tailnet at https://host.tailnet.ts.net:10001/next/. `aimeros.service` on 7330 is the captain's live app. Leave it running.
