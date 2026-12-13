@@ -259,7 +259,8 @@ export function mount(AM) {
       <div class="fhead"><span class="lab">${name ? `Files in ${esc(name)}` : 'Files'}</span><label class="field">${icon('search')}<input id="addq" placeholder="Filter" autocomplete="off" spellcheck="false"></label></div><div class="files"><div class="dir">Looking…</div></div>`;
     AM.ui.sheet(d, { clear: !isPhone() });
     const r = plus.getBoundingClientRect();
-    if (!isPhone() && r.width) { d.style.top = `${r.bottom + 6}px`; d.style.left = `${Math.max(8, Math.min(r.right - 380, innerWidth - 388))}px`; }
+    // Under the +, opening to the right so it stays over the panes, and pulled back in at the window's edge.
+    if (!isPhone() && r.width) { d.style.top = `${r.bottom + 6}px`; d.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 388))}px`; }
     else if (!isPhone()) { const v = view.getBoundingClientRect(); d.style.top = `${v.top + 12}px`; d.style.left = `${Math.max(8, v.right - 392)}px`; }
 
     const files = $('.files', d), q = $('#addq', d), urlIn = $('#addurl', d);
