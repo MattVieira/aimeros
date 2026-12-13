@@ -1,7 +1,7 @@
 // AM: the one object every feature module gets (docs/spec/contracts.md, "Client").
 // It owns the /live socket, the latest state, the selection (mirrored in the hash), the theme on :root,
 // and the helpers and gestures lifted from design/split-view/shared/base.js.
-import { THEMES, themeVars } from '/next/themes.js';
+import { THEMES, themeVars } from '/assets/themes.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -99,6 +99,8 @@ const remember = (space, conv) => { if (!space || !conv) return; try { localStor
 const modeFor = (c) => (c && !c.agent ? 'term' : 'chat'); // a shell has no chat to show
 
 function parseHash() {
+  const old = location.hash.match(/^#\/t\/([^/]+)(?:\/(chat|term))?$/);
+  if (old) return { conv: decodeURIComponent(old[1]), mode: old[2] };
   const m = location.hash.match(/^#\/s\/([^/]+)(?:\/([^/]+))?(?:\/(chat|term))?/);
   if (!m) return null;
   const part = (s) => (s && s !== '-' ? decodeURIComponent(s) : null);

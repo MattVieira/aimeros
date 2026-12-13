@@ -2,8 +2,8 @@
 // (git show 2d53fd2:public/app.js) with its element ids kept. What the shell owns is gone from here: the
 // drawer list, the router, the home screen and the socket. `cur` follows AM.sel, the terminal list is
 // AM.terminals, socket messages come in on AM.on('live'), and `watch` goes out through AM.send.
-import { SPRITE, HEAD, BODY, OVER } from '/next/features/chat/dom.js';
-import { termTheme } from '/next/themes.js';
+import { SPRITE, HEAD, BODY, OVER } from '/assets/features/chat/dom.js';
+import { termTheme } from '/assets/themes.js';
 
 export function mount(AM) {
   const $ = (s) => document.querySelector(s);

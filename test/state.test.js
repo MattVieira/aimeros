@@ -66,15 +66,15 @@ test('a POST from another origin gets 403, and changes nothing', async () => {
   assert.equal(own.status, 200, 'the page\'s own origin is let through');
 });
 
-test('/next serves public/next and nothing outside it', async () => {
-  for (const p of ['/next', '/next/', '/next/index.html']) {
+test('only scripts and styles are served under /assets, with no preview route', async () => {
+  for (const [p, type] of [['/assets/main.js', 'text/javascript'], ['/assets/css/shell.css', 'text/css']]) {
     const r = await raw(p);
     assert.equal(r.status, 200, p);
-    assert.match(r.body, /\/next\/main\.js/);
     assert.equal(r.headers['cache-control'], 'no-cache');
-    assert.match(r.headers['content-type'], /^text\/html/);
+    assert.equal(r.headers['content-type'], type);
   }
-  for (const p of ['/next/../server.js', '/next/..%2fserver.js', '/next/%2e%2e/server.js', '/next/..%2f..%2fpackage.json', '/next/nope.js']) {
+  for (const p of ['/next', '/next/', '/next/index.html', '/next/main.js', '/assets/index.html',
+    '/assets/../server.js', '/assets/..%2fserver.js', '/assets/%2e%2e/server.js', '/assets/..%2f..%2fpackage.json', '/assets/nope.js']) {
     const r = await raw(p);
     assert.equal(r.status, 404, p);
     assert.doesNotMatch(r.body, /require\(|"dependencies"/, p);
@@ -84,7 +84,7 @@ test('/next serves public/next and nothing outside it', async () => {
 test('/ is the new UI, and the first UI\'s routes are where they were', async () => {
   const page = await raw('/');
   assert.equal(page.status, 200);
-  assert.match(page.body, /\/next\/main\.js/);
+  assert.match(page.body, /\/assets\/main\.js/);
   assert.equal((await raw('/app.js')).status, 404);
   const terms = await t.get('/api/terminals');
   assert.deepEqual(terms.map((x) => x.address).sort(), t.spaces.flatMap((sp) => sp.tabs.map((tab) => tab.terminal)).sort());

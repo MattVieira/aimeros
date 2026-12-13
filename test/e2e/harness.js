@@ -8,7 +8,7 @@ const PHONE = { width: 390, height: 844 };
 // open({spaces, viewport, hasTouch, path}) → everything boot() returns, plus `page`, `browser`, `context`,
 // `newPage(opts)` for a second window on the same server (a phone beside the desk), and `errors`: what the
 // pages logged as errors, so a test can assert the console stayed clean.
-async function open({ spaces, viewport = { width: 1440, height: 900 }, hasTouch, path = '/next/' } = {}) {
+async function open({ spaces, viewport = { width: 1440, height: 900 }, hasTouch, path = '/' } = {}) {
   const t = await boot({ spaces });
   let browser;
   const errors = [];

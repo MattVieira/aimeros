@@ -170,7 +170,7 @@ test('+ in the sidebar head: a name and the current space\'s folder make a space
 });
 
 test('phone: the tabs are the chip row in chat mode, a tap selects, and the active chip carries the close button', async () => {
-  const phone = await t.newPage({ viewport: PHONE, hasTouch: true, path: `/next/#/s/${t.spaces[0].id}` });
+  const phone = await t.newPage({ viewport: PHONE, hasTouch: true, path: `/#/s/${t.spaces[0].id}` });
   const [first, second] = (await space(0)).tabs.map((x) => x.id);
   const term = (id) => phone.evaluate((tab) => window.AM.space().tabs.find((x) => x.id === tab).terminal, id);
   assert.ok(await phone.locator('#tabstrip').isVisible());

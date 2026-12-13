@@ -504,3 +504,10 @@ What the chat and terminal card decided where the sections above left room.
 
 - The mic was not exercised: it needs a person and a microphone.
 - The model sheet preselects "Medium" for a session whose transcript names no effort, while the chip reads the effort from the settings ("High"). `GET /api/models` returns `current.effort: null` there. The first UI did the same, and the fix is in `server.js`.
+
+## T11 as built
+
+- The page lives at `/` on aimeros.service (127.0.0.1:7330 and tailnet HTTPS port 10000). The preview unit and all `/next` routes are retired. Keep the existing live state directory. There is no classic view.
+- `server.js` registers the JavaScript and CSS under `public/next/` at `/assets/` on startup. Restart after adding files. The browser harness opens `/` by default.
+- A saved `#/t/<address>` link, optionally ending in `/chat` or `/term`, uses the current conversation tree and replaces that history entry with the usual `#/s/…` hash. The same lookup handles children and loose terminals.
+- The agent browser test sends commands through a scratch bash tab with hc. It names the tab before checking the toast because a shell's fallback title changes as bash starts.

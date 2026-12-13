@@ -2,7 +2,7 @@
 // that belong to no space, and Settings in the foot. On the phone it is the drawer.
 // Spaces rename and reorder, a conversation renames, and `+` in the head makes a space: all saved to herdr
 // through the T3 routes. Rows carry data-rid / data-rename for the gesture engine.
-import { popover } from '/next/features/tabs.js';
+import { popover } from '/assets/features/tabs.js';
 
 export function mount(AM) {
   const { esc, icon, glyph, label, themeVars, themeOf } = AM.ui;

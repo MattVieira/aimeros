@@ -1,13 +1,13 @@
 // Boot: open the socket, wait for the first state, mount every feature, then say the page is ready.
 // Tests wait for body[data-ready].
-import { AM, start } from '/next/core.js';
-import * as layout from '/next/features/layout.js';
-import * as sidebar from '/next/features/sidebar.js';
-import * as tabs from '/next/features/tabs.js';
-import * as chat from '/next/features/chat.js';
-import * as aim from '/next/features/aim.js';
-import * as panes from '/next/features/panes.js';
-import * as settings from '/next/features/settings.js';
+import { AM, start } from '/assets/core.js';
+import * as layout from '/assets/features/layout.js';
+import * as sidebar from '/assets/features/sidebar.js';
+import * as tabs from '/assets/features/tabs.js';
+import * as chat from '/assets/features/chat.js';
+import * as aim from '/assets/features/aim.js';
+import * as panes from '/assets/features/panes.js';
+import * as settings from '/assets/features/settings.js';
 
 const $ = (s) => document.querySelector(s);
 window.AM = AM; // for the console and for tests

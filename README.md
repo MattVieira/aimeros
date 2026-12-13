@@ -8,7 +8,7 @@ aimeros is a window onto [herdr](https://herdr.dev): its spaces, terminals, and 
 
 The rest of your process lives in your repos, like how leads, workers or a chief of staff behave. aimeros doesn't care which.
 
-That is where it's going, and [docs/vision](docs/vision/index.html) has the whole picture. Today it shows your herdr spaces, each in its own theme, with the conversations of the one you're in. The chat, the terminal, panes and aims are being built on top of that: [docs/spec](docs/spec/README.md) is the plan.
+Open a space at `/` to set its aim, pick a theme and switch between chat and the live terminal. Panes stay with the space as you move between conversations. From a herdr terminal, run `bin/aimeros pane open README.md` to show this file in that space, or `bin/aimeros --skill` for the CLI manual. See the [build spec](docs/spec/README.md) and [vision](docs/vision/index.html).
 
 ## Run it
 
