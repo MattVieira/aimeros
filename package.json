@@ -4,8 +4,11 @@
   "description": "A web window onto herdr terminals",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.9"
   },
   "author": "",
   "license": "ISC",
