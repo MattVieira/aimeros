@@ -436,3 +436,17 @@ What the aim, settings and themes card decided where the sections above left roo
 5. **Settings** is `#settings.msheet.dyn`, put up with `AM.ui.sheet(el, {clear: true})` on `settings.open` and removed by `closeOverlays()`. `AM.emit('settings.open', 'space')` opens it on the space's switch; anything else opens it on "Global". Cards are `.th[data-theme="<key>"]`, the chosen one has `on`, and "Same as global" is `data-theme=""`. The switch is `[data-scope="global"]` and `[data-scope="space"]`; the second is left out when no space is selected.
 6. **The recolour waits for the state push.** A click posts and marks its card at once; the window, the rows and the sheet change when `/live` brings the new state, about 100 ms later. Nothing in the client holds a theme of its own.
 7. **`css/settings.css` holds the aim line's styles too**, and scopes every settings rule under `#settings` (`.seg`, `.themes`, `.th`), so another feature may use those class names.
+
+## T7 as built
+
+What the tab strip and the sidebar edits decided where the sections above left room.
+
+1. **Markup.** `#tabstrip` holds `.htabs[data-reorder="tabs"]` and the `#tab-add` button. A handle is `.htab[data-rid=<tab id>]`, `.on` when active, `.dead` when greyed, with the title in `.tt[data-rename="tab:<tab id>"]`. The class is `htab` so the pane strip can keep the mockup's `.tab`. `#tabstrip` is `hidden` while no space is selected (a terminal from "Other terminals").
+2. **Greyed** means no conversation in `space.convs` has the tab's `terminal`: a tab with no terminal block (`terminal: null`, a mod) and one whose terminal finished. It still renames and drags, and a click does nothing.
+3. **Close** is on the active handle only, and not at all while the space has one tab, since the server refuses that. A greyed tab is never active, so the strip cannot close it. The neighbour is selected before the request goes out, the nearest tab with a live terminal to the right, else to the left. A refusal selects the old one back.
+4. **What an edit starts from.** A tab: the title on the handle, so an unnamed tab starts from its fallback. A space: the whole name, its emoji included. A conversation: its title. A root row in the sidebar renames too, and the server writes it as the tab's name.
+5. **While a save is out** the strip and the sidebar skip their redraws and keep what the gesture left on screen. Each redraws from the state when its request settles, whichever way.
+6. **New tab and new space select after the state that carries them.** The route's reply can come before or after that state, so both are checked. A shell opens in `term`, Claude and Codex in `chat`.
+7. **`popover(AM, el, anchor)`** is exported from `features/tabs.js`: `el` under `anchor` on the desk, a bottom sheet on the phone, put up with `AM.ui.sheet`, so `Esc` and the scrim close it. `tabs.css` has what goes inside: `.tpop`, `.tmenu`, `.tconfirm`, `.tform`, `.tfield`, `.tacts`, `.tbtn` (`.primary`, `.danger`).
+8. **New space** is `#space-add` in `#sidetools`. A refusal (a folder that is not a directory) is toasted and the sheet stays for another try.
+9. **Tests.** Two clicks on one space row, conversation row or handle within 400 ms are a double-click, and now that every kind is registered that starts a rename. `shell.e2e.js` got `pick(i)`, which opens a space only when it is not open already. The engine swallows clicks for 150 ms after a drag, so a test waits that long before its next click.
