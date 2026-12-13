@@ -1,7 +1,8 @@
 // The markup of the left half, lifted from the first UI (git show 2d53fd2:public/index.html) with its element
 // ids kept, so the chat code ported beside it finds what it looks for. chat.js puts HEAD in #lhead, BODY in
-// #lbody, and SPRITE and OVER in #overlays.
-export const SPRITE = `<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+// #lbody, and SPRITE and OVER in #overlays. The sprite is display:none (symbols still resolve), and #menu and
+// #sheet are `hidden` until used: layout.js reads "nothing in #overlays is laid out" before Esc restores a half.
+export const SPRITE = `<svg id="chat-sprite" style="display:none" aria-hidden="true">
   <defs>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" class="f"/><circle cx="12" cy="12" r="1.6" class="f"/><circle cx="19" cy="12" r="1.6" class="f"/></symbol>

@@ -3,6 +3,7 @@
 // drawer list, the router, the home screen and the socket. `cur` follows AM.sel, the terminal list is
 // AM.terminals, socket messages come in on AM.on('live'), and `watch` goes out through AM.send.
 import { SPRITE, HEAD, BODY, OVER } from '/next/features/chat/dom.js';
+import { termTheme } from '/next/themes.js';
 
 export function mount(AM) {
   const $ = (s) => document.querySelector(s);
@@ -656,19 +657,10 @@ export function mount(AM) {
 
   // ---------- terminal ----------
   let term = null, fit = null, pws = null, termT = null, ro = null;
-  // Colours follow the window's theme: background, foreground and cursor from bg2, fg and acc, and the 16 ANSI
-  // colours from the theme's `ansi` array when it has one, else the first UI's.
-  const ANSI = ['#1a1b21', '#f87171', '#4ade80', '#fbbf24', '#7aa2ff', '#c49bff', '#5fd4e0', '#d6d8e0', '#5c606d', '#ff8f8f', '#77eea0', '#ffd666', '#9db8ff', '#d7b8ff', '#8be6ee', '#ffffff'];
-  const ANSI_KEYS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white', 'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite'];
-  const alpha = (hex, a) => { const m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  // Colours follow the window's theme: themes.js maps the entry (foreground, cursor, selection, the 16 ANSI
+  // colours). The background is bg2, the darker one, as #term's own is, where termTheme alone would give bg.
   let theme = AM.ui.theme();
-  function xtermTheme() {
-    const th = theme || {};
-    const ansi = Array.isArray(th.ansi) && th.ansi.length >= 16 ? th.ansi : ANSI;
-    const out = { background: th.bg2, foreground: th.fg, cursor: th.acc, cursorAccent: th.bg2, selectionBackground: alpha(th.acc, 0.35) };
-    ANSI_KEYS.forEach((k, i) => { out[k] = ansi[i]; });
-    return out;
-  }
+  const xtermTheme = () => ({ ...termTheme(theme), background: theme.bg2, cursorAccent: theme.bg2 });
   AM.on('theme', (th) => { theme = th; if (term) term.options.theme = xtermTheme(); });
   function openTerm(t) {
     renderPins();
