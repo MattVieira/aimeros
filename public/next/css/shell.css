@@ -69,13 +69,11 @@ svg .f { fill: currentColor; stroke: none; }
 @keyframes am-dot { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: none; } }
 
 /* ---------- the frame ---------- */
-/* viewport-fit=cover runs the page under the status bar, and iPadOS blurs whatever sits there:
-   keep the headers below it and let the band show the header colour */
 /* iOS 26+ home-screen apps blur the top ~100pt unless WebKit finds a fixed, full-width box with a solid
    background 4px below the top centre. This one declares the header colour but paints nothing
    (background-clip: text), so the status bar turns solid --bg-2 and nothing under it is covered. */
 #edge { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 2147483647; pointer-events: none; background-color: var(--bg-2); -webkit-background-clip: text; background-clip: text; }
-#app { height: 100dvh; display: flex; padding-top: env(safe-area-inset-top); background: var(--bg-2); }
+#app { height: 100dvh; display: flex; }
 #side { width: 292px; flex: none; background: var(--bg-2); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .dhead { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 8px 0 16px; flex: none; }
 #sidetools { display: flex; align-items: center; gap: 2px; }
