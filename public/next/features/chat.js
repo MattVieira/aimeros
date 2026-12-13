@@ -1,3 +1,6 @@
+import { mountMic } from './chat/mic.js';
+import { mountSheet, followViewport } from './chat/sheet.js';
+import { initVoice, voiceFor, spaceQuery, speech } from './voice.js';
 // The left half: the selected conversation as chat, or as a live terminal. Ported from the first UI
 // (git show 2d53fd2:public/app.js) with its element ids kept. What the shell owns is gone from here: the
 // drawer list, the router, the home screen and the socket. `cur` follows AM.sel, the terminal list is
@@ -25,20 +28,22 @@ export function mount(AM) {
   $('#overlays').insertAdjacentHTML('beforeend', SPRITE + OVER);
   $('#empty .logo').outerHTML = AM.ui.logo().replace('class="logo"', 'class="logo big"');
 
-  // iOS: keep the layout inside the visual viewport so the keyboard never hides the composer.
-  // chat.css sizes #app from --h.
-  function fitViewport() { document.documentElement.style.setProperty('--h', (window.visualViewport ? visualViewport.height : innerHeight) + 'px'); }
-  (window.visualViewport || window).addEventListener('resize', fitViewport);
-  fitViewport();
-
+  followViewport({ vv: window.visualViewport, root: document.documentElement, body: document.body, win: window });
+  initVoice(AM);
   // ---------- live socket ----------
   AM.on('live', (m) => {
     if (m.type === 'terminals') { renderHeader(); renderWorking(); }
     else if (m.type === 'chat' && cur && m.t === cur.t) loadChat(m);
-    else if (m.type === 'items' && cur && m.t === cur.t) { m.items.forEach(upsert); renderChat(); }
-    else if (m.type === 'meta' && cur && m.t === cur.t) { chat.meta = m.meta; renderMeta(); renderHeader(); }
+    else if (m.type === 'items' && cur && m.t === cur.t) {
+      for (const item of m.items) {
+        if (item.role === 'assistant' && !chat.byId.has(item.id)) autoRead('a:' + item.id, item.text);
+        upsert(item);
+      }
+      renderChat();
+    } else if (m.type === 'meta' && cur && m.t === cur.t) { chat.meta = m.meta; renderMeta(); renderHeader(); }
     else if (m.type === 'say' && cur && m.say.to === cur.t) {
       const i = chat.says.findIndex((s) => s.id === m.say.id);
+      if (i < 0) autoRead('s:' + m.say.id, m.say.text);
       i < 0 ? chat.says.push(m.say) : (chat.says[i] = m.say);
       renderChat(); renderPins();
     }
@@ -105,10 +110,13 @@ export function mount(AM) {
   function onSelect() {
     closeMenu(); $('#sheet').hidden = true;
     const s = AM.sel, was = cur && cur.t;
-    cur = s.conv ? { t: s.conv, mode: s.mode === 'term' ? 'term' : 'chat' } : null;
+    if (s.conv !== was || s.mode !== cur?.mode || cur?.space !== s.space) {
+      mic.reset(); terminalMic.reset(); composer.reset(); speech.stop();
+    }
+    cur = s.conv ? { t: s.conv, space: s.space, mode: s.mode === 'term' ? 'term' : 'chat' } : null;
     if ((cur && cur.t) !== was) noteSticky = false;
     $('#lhead').classList.toggle('noconv', !cur);
-    renderHeader(); showMode(cur ? cur.mode : null);
+    syncVoice(); renderHeader(); showMode(cur ? cur.mode : null);
   }
   AM.on('select', onSelect);
   AM.on('state', () => renderHeader()); // a rename changes the title
@@ -214,7 +222,7 @@ export function mount(AM) {
         while (all[j] && ['tool', 'thinking', 'meta'].includes(all[j].role)) j++;
         const last = !all[j] || all[j].role !== 'assistant';
         out.push({ key: 'a:' + i.id, html: `<div class="a" data-id="${esc(i.id)}">${md(i.text)}</div>` });
-        if (last) out.push({ key: 'af:' + i.id, html: `<div class="afoot"><button data-copy="md" data-id="${esc(i.id)}">${icon('copy')}MD</button><button data-copy="txt" data-id="${esc(i.id)}">${icon('copy')}TXT</button><time>${hhmm(i.ts)}</time></div>` });
+        if (last || tts) out.push({ key: 'af:' + i.id, html: `<div class="afoot">${speakButton('a:' + i.id)}${last ? `<button data-copy="md" data-id="${esc(i.id)}">${icon('copy')}MD</button><button data-copy="txt" data-id="${esc(i.id)}">${icon('copy')}TXT</button><time>${hhmm(i.ts)}</time>` : ''}</div>` });
       } else if (i.role === 'user') {
         const long = i.text.length > 600 && !openSet.has('u:' + i.id);
         const files = (i.files || []).map((p) => ({ src: '/api/file?p=' + encodeURIComponent(p), name: p.split('/').pop().replace(/^[a-z0-9]+-/, ''), img: isImgName(p) }));
@@ -247,7 +255,7 @@ export function mount(AM) {
     return `<div class="thumbs">${files.map((f) => (f.img && f.src ? `<a href="${esc(f.src)}" target="_blank" class="th-img"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a>` : `<${f.src ? `a href="${esc(f.src)}" target="_blank"` : 'span'} class="th-doc">${icon('file')}<span>${esc(f.name)}</span></${f.src ? 'a' : 'span'}>`)).join('')}</div>`;
   }
   function sayHtml(s) {
-    return `<div class="said"><div class="sl">Said <time>${hhmm(s.ts)}</time><button data-pin="${esc(s.id)}">${icon('pin')}${s.pinned ? 'Unpin' : 'Pin'}</button></div><div class="a">${md(s.text)}</div></div>`;
+    return `<div class="said"><div class="sl">${speakButton('s:' + s.id)}Said <time>${hhmm(s.ts)}</time><button data-pin="${esc(s.id)}">${icon('pin')}${s.pinned ? 'Unpin' : 'Pin'}</button></div><div class="a">${md(s.text)}</div></div>`;
   }
 
   const keyed = new Map(); // key -> {html, el}
@@ -276,6 +284,7 @@ export function mount(AM) {
       prev = k.el;
     }
     for (const [key, k] of keyed) if (!seen.has(key)) { k.el.remove(); keyed.delete(key); }
+    speech.paint();
     renderWorking();
     if (initial || atBottom) stickBottom(initial);
     else if (appended) $('#newpill').hidden = false;
@@ -320,6 +329,14 @@ export function mount(AM) {
     else if (b.dataset.expand) { openSet.add(b.dataset.expand); renderChat(); }
     else if (b.dataset.retry) { const l = chat.local.find((x) => x.id === b.dataset.retry); if (l) { chat.local.splice(chat.local.indexOf(l), 1); send(l.text, l); } }
   });
+  $('#lbody').addEventListener('click', e => {
+    const b = e.target.closest('[data-speak]');
+    if (b) {
+      const key = b.dataset.speak, id = key.slice(2);
+      const msg = key.startsWith('s:') ? chat.says.find(s => String(s.id) === id) : chat.items.find(i => String(i.id) === id);
+      if (msg) speech.toggle(key, msg.text, AM.sel.space);
+    }
+  });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-pin]');
     if (!b) return;
@@ -335,7 +352,8 @@ export function mount(AM) {
     if (!p.length) return;
     const s = p[p.length - 1];
     bar.innerHTML = `<div class="pb">${icon('pin')}<span class="pt">${esc(plain(s.text))}</span>${p.length > 1 ? `<span class="cnt">+${p.length - 1}</span>` : ''}${icon('chevdown', 'chev')}</div>
-      <div class="pfull">${p.map((x) => `<div class="a">${md(x.text)}</div><div class="pact"><time>${hhmm(x.ts)}</time><button data-pin="${esc(x.id)}">Unpin</button></div>`).join('')}</div>`;
+      <div class="pfull">${p.map((x) => `<div class="a">${md(x.text)}</div><div class="pact">${speakButton('s:' + x.id)}<time>${hhmm(x.ts)}</time><button data-pin="${esc(x.id)}">Unpin</button></div>`).join('')}</div>`;
+    speech.paint();
   }
   $('#pinbar').addEventListener('click', (e) => { if (e.target.closest('.pb')) $('#pinbar').classList.toggle('open'); });
 
@@ -362,12 +380,15 @@ export function mount(AM) {
   // ---------- composer ----------
   const input = $('#input');
   const drafts = new Map();
-  input.addEventListener('input', () => { autosize(); if (cur) drafts.set(cur.t, input.value); syncSend(); });
-  function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.4) + 'px'; syncSend(); dockHeight(); }
-  function syncSend() { $('#send').disabled = !input.value.trim() && !attsOf().length; }
+  input.addEventListener('input', () => { autosize(); if (cur) drafts.set(cur.t, input.value); });
+  function autosize() { syncSend(); dockHeight(); }
+  function syncSend() {
+    composer.sync();
+    $('#send').disabled = !['rec', 'failed'].includes($('#chat').dataset.mic) && !input.value.trim() && !attsOf().length;
+  }
   function dockHeight() { document.documentElement.style.setProperty('--dockh', $('#dock').offsetHeight + 'px'); }
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && fine) { e.preventDefault(); send(); } });
-  $('#send').onclick = () => send();
+  $('#send').onclick = () => mic.active() ? mic.send() : send();
   function note(text, cls = '', action) {
     const n = $('#note');
     if (!text) { n.hidden = true; dockHeight(); return; }
@@ -449,7 +470,7 @@ export function mount(AM) {
     const l = { id: 'l' + ++lid, text, files, state: t.status === 'working' ? 'queued' : 'sending' };
     chat.local.push(l);
     if (text === input.value.trim()) { input.value = ''; drafts.delete(cur.t); autosize(); }
-    if (!retry) { atts.delete(cur.t); renderAtts(); }
+    if (!retry) { mic.reset(); composer.reset(); atts.delete(cur.t); renderAtts(); }
     renderChat(); stickBottom();
     const tt = cur.t;
     try {
@@ -474,97 +495,51 @@ export function mount(AM) {
   }
 
   // ---------- voice ----------
-  const LANGS = ['auto', 'pt', 'en'];
-  let lang = localStorage.lang || 'auto';
-  let actx = null;
-  // iOS only lets audio start inside a user gesture: unlock the AudioContext on the first tap.
-  function unlockAudio() {
-    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
-    if (actx && actx.state === 'suspended') actx.resume();
-  }
-  document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
-  function pickMime() {
-    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
-    // Safari records mp4/aac; Chrome and Firefox record webm/opus. Whisper takes both.
-    return ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm', 'audio/ogg'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
-  }
-  let rec = null;
-  async function startRec(target) {
-    if (rec) return;
-    unlockAudio();
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      const mime = pickMime();
-      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
-      const chunks = [];
-      mr.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-      rec = { mr, stream, chunks, t0: Date.now(), mode: 'edit', target, levels: [] };
-      const r = rec;
-      mr.onstop = () => finishRec(r);
-      mr.start(250);
-      if (actx) {
-        const src = actx.createMediaStreamSource(stream);
-        const an = actx.createAnalyser(); an.fftSize = 1024; src.connect(an);
-        r.an = an; r.src = src; r.buf = new Uint8Array(an.fftSize);
-      }
-      if (target === 'chat') { $('#composer').classList.add('recording'); requestAnimationFrame(drawWave); }
-      else $('#tmic').classList.add('on');
-      r.timer = setInterval(() => { $('#rtime').textContent = clock(Date.now() - r.t0); }, 250);
-    } catch (e) { note('Microphone unavailable: ' + e.message, 'bad'); rec = null; }
-  }
-  function drawWave() {
-    const r = rec;
-    if (!r || r.target !== 'chat') return;
-    const cv = $('#wave');
-    const dpr = devicePixelRatio || 1;
-    const w = cv.clientWidth, h = cv.clientHeight;
-    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
-    const g = cv.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    let lvl = 0;
-    if (r.an) { r.an.getByteTimeDomainData(r.buf); let s = 0; for (const v of r.buf) s += (v - 128) ** 2; lvl = Math.min(1, Math.sqrt(s / r.buf.length) / 40); }
-    const now = performance.now();
-    if (!r.last || now - r.last > 60) { r.levels.push(lvl); r.last = now; }
-    const bw = 3, gap = 3, n = Math.floor(w / (bw + gap));
-    const lv = r.levels.slice(-n);
-    g.clearRect(0, 0, w, h);
-    const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue('--acc'), dim = css.getPropertyValue('--line-2');
-    for (let i = 0; i < n; i++) {
-      const v = lv[i - (n - lv.length)];
-      const bh = v == null ? 2 : Math.max(2, v * (h - 4));
-      g.fillStyle = v == null ? dim : acc;
-      g.beginPath(); g.roundRect(i * (bw + gap), (h - bh) / 2, bw, bh, 1.5); g.fill();
+  const panel = $('#chat');
+  const composer = mountSheet({
+    panel, sheet: $('#dock'), grab: $('.sheet-grab'), pctEl: $('.sheet-pct'), input,
+    state: () => ({ atts: attsOf().length, cansend: input.value.trim() || attsOf().length }),
+  });
+  new ResizeObserver(dockHeight).observe($('#dock'));
+  const stt = () => spaceQuery(AM.sel.space);
+  const mic = mountMic({
+    shell: $('#composer'), field: $('.sheet-field'), input, panel, errEl: $('#chat-mic-err'),
+    stt, hideEnds: true, onSend: send, onChange: syncSend,
+  });
+  // The terminal line shares capture and recovery, but only inserts on stop.
+  const termShell = document.createElement('div');
+  const termError = document.createElement('div');
+  termShell.append(termError);
+  const terminalMic = mountMic({
+    shell: termShell, input: $('#tinput'), errEl: termError, stt, hideEnds: true, doneMs: 0,
+    onChange: state => {
+      $('#tmic').classList.toggle('on', state !== 'idle');
+      $('#tmic').setAttribute('aria-label', state === 'idle' ? 'Dictate' : 'Stop and edit');
+    },
+  });
+  new MutationObserver(() => { if (termError.textContent) toast(termError.textContent); })
+    .observe(termError, { childList: true });
+  $('#tmic').onclick = () => terminalMic.btn.click();
+  let tts = false;
+  function syncVoice() {
+    const v = voiceFor(AM.space());
+    mic.btn.hidden = $('#tmic').hidden = !v.stt.url;
+    if (!v.stt.url) { mic.reset(); terminalMic.reset(); }
+    if (tts !== !!v.tts.url) {
+      tts = !!v.tts.url;
+      if (!tts) speech.stop();
+      renderChat(); renderPins();
     }
-    requestAnimationFrame(drawWave);
   }
-  function stopRec(mode) { if (!rec) return; rec.mode = mode; clearInterval(rec.timer); if (rec.mr.state !== 'inactive') rec.mr.stop(); }
-  async function finishRec(r) {
-    r.stream.getTracks().forEach((t) => t.stop());
-    try { r.src && r.src.disconnect(); } catch {}
-    rec = null;
-    $('#composer').classList.remove('recording'); $('#tmic').classList.remove('on'); $('#rtime').textContent = '0:00';
-    if (r.mode === 'cancel') return;
-    const blob = new Blob(r.chunks, { type: (r.mr.mimeType || 'audio/webm').split(';')[0] });
-    const busy = r.target === 'chat' ? $('#composer') : null;
-    const ph = input.placeholder;
-    if (busy) { busy.classList.add('busy'); input.placeholder = 'Transcribing…'; }
-    try {
-      const res = await fetch('/api/transcribe' + (lang !== 'auto' ? `?lang=${lang}` : ''), { method: 'POST', headers: { 'content-type': blob.type }, body: blob });
-      const out = await res.json();
-      if (!res.ok) throw new Error(out.detail || out.error || res.status);
-      if (!out.text) throw new Error('heard nothing');
-      if (r.target === 'term') { const ti = $('#tinput'); ti.value = (ti.value ? ti.value.replace(/\s*$/, ' ') : '') + out.text; ti.focus(); return; }
-      const text = (input.value ? input.value.replace(/\s*$/, ' ') : '') + out.text;
-      if (r.mode === 'send') { input.value = ''; autosize(); await send(text); }
-      else { input.value = text; if (cur) drafts.set(cur.t, text); autosize(); input.focus(); input.setSelectionRange(text.length, text.length); }
-    } catch (e) { note('Transcription failed: ' + e.message, 'bad'); setTimeout(() => !noteSticky && cur && updateNote(findT(cur.t) || {}), 4000); }
-    finally { if (busy) { busy.classList.remove('busy'); input.placeholder = ph; } }
+  AM.on('voice', syncVoice);
+  AM.on('state', syncVoice);
+  function speakButton(key) {
+    return tts ? `<button data-speak="${esc(key)}" aria-label="Read aloud">🔊</button>` : '';
   }
-  $('#mic').onclick = () => startRec('chat');
-  $('#rstop').onclick = () => stopRec('edit');
-  $('#rsend').onclick = () => stopRec('send');
-  $('#rcancel').onclick = () => stopRec('cancel');
-  $('#tmic').onclick = () => (rec ? stopRec('edit') : startRec('term'));
+  function autoRead(key, text) {
+    if (tts && cur.mode === 'chat' && speech.auto) speech.enqueue(key, text, cur.space);
+  }
+
 
   // ---------- ⋯ menu ----------
   let showThinking = localStorage.thinking === '1';
@@ -580,7 +555,6 @@ export function mount(AM) {
     } else if (cur && cur.mode === 'term') {
       items.push(`<button data-act="select">${icon('select')}Select text</button>`);
     }
-    items.push(`<button data-act="lang">${icon('mic')}Voice language<span class="val">${lang}</span></button>`);
     items.push('<hr>');
     items.push(`<button data-act="details">${icon('info')}Details</button>`);
     m.innerHTML = items.join('');
@@ -596,7 +570,6 @@ export function mount(AM) {
     if (b.dataset.pick) { closeMenu(); return $('#' + b.dataset.pick).click(); }
     const a = b.dataset.act;
     if (a === 'thinking') { showThinking = !showThinking; localStorage.thinking = showThinking ? '1' : '0'; document.body.classList.toggle('show-thinking', showThinking); b.querySelector('.sw').classList.toggle('on', showThinking); renderChat(); return; }
-    if (a === 'lang') { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; localStorage.lang = lang; b.querySelector('.val').textContent = lang; return; }
     closeMenu(); $('#sheet').hidden = true;
     if (a === 'details') details();
     if (a === 'select') selectText();
@@ -773,7 +746,7 @@ export function mount(AM) {
     }
     if (id === 'kbd') { term.focus(); return; }
     if (id === 'more' || id === 'less') { moreKeys = id === 'more'; localStorage.moreKeys = moreKeys ? '1' : '0'; renderKeys(); return; }
-    if (id === 'line') { $('#tline').hidden = !$('#tline').hidden; renderKeys(); if (!$('#tline').hidden) $('#tinput').focus(); return; }
+    if (id === 'line') { terminalMic.reset(); $('#tline').hidden = !$('#tline').hidden; renderKeys(); if (!$('#tline').hidden) $('#tinput').focus(); return; }
     if (id === 'paste') {
       $('#tline').hidden = false; renderKeys();
       try { const t = await navigator.clipboard.readText(); $('#tinput').value += t; } catch { toast('Paste with the keyboard into the line'); }

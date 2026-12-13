@@ -58,31 +58,21 @@ export const BODY = `    <div id="pinbar" hidden></div>
       </div>
       <button id="newpill" hidden><svg><use href="#i-down"/></svg>New messages</button>
       <div id="dock">
+        <div class="sheet-head">
+            <span id="chip" hidden></span>
+            <button id="ring" class="ib sm" aria-label="Context used" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="track"/><circle cx="12" cy="12" r="8" class="val" id="ringval" transform="rotate(-90 12 12)"/></svg></button>
+          <button class="sheet-grab" aria-label="Resize composer"><i></i><span class="sheet-pct"></span></button>
+        </div>
         <div id="note" hidden></div>
-        <div id="composer" class="card">
-          <div id="recview">
-            <canvas id="wave"></canvas>
-          </div>
+        <div class="sheet-notes"><div id="chat-mic-err" role="status" hidden></div></div>
+        <div id="composer" class="sheet-shell">
           <div id="atts" hidden></div>
           <input id="fphoto" type="file" accept="image/*" multiple hidden>
           <input id="fcam" type="file" accept="image/*" capture="environment" hidden>
           <input id="ffile" type="file" multiple hidden>
-          <textarea id="input" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea>
-          <div class="cmprow idle">
-            <button id="attach" class="ib sm" aria-label="Attach"><svg><use href="#i-plus"/></svg></button>
-            <button id="mic" class="ib sm" aria-label="Record voice"><svg><use href="#i-mic"/></svg></button>
-            <span class="grow"></span>
-            <span id="chip" hidden></span>
-            <button id="ring" class="ib sm" aria-label="Context used" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="track"/><circle cx="12" cy="12" r="8" class="val" id="ringval" transform="rotate(-90 12 12)"/></svg></button>
-            <button id="send" class="sendb" aria-label="Send"><svg><use href="#i-up"/></svg></button>
-          </div>
-          <div class="cmprow rec">
-            <button id="rcancel" class="ib sm" aria-label="Cancel recording"><svg><use href="#i-x"/></svg></button>
-            <span class="recdot"></span><span id="rtime">0:00</span>
-            <span class="grow"></span>
-            <button id="rstop" class="ib sm stopb" aria-label="Stop and edit"><svg><use href="#i-stop"/></svg></button>
-            <button id="rsend" class="sendb" aria-label="Send voice now"><svg><use href="#i-up"/></svg></button>
-          </div>
+          <div class="sheet-field"><textarea id="input" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea></div>
+          <button id="attach" class="sheet-btn sheet-attach ghost" aria-label="Attach"><svg class="sheet-ic"><use href="#i-plus"/></svg></button>
+          <button id="send" class="sheet-btn sheet-send solid" aria-label="Send"><svg class="sheet-ic"><use href="#i-up"/></svg></button>
           <div id="tip" hidden></div>
         </div>
       </div>

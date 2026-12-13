@@ -519,3 +519,9 @@ What the chat and terminal card decided where the sections above left room.
 - GET /api/settings and all voice endpoints accept `?space=<id or name>` or `?terminal=<address>` for effective settings. Omit both for global. The CLI defaults to the caller's space when available, with `--global` to bypass it.
 - GET /api/voice/status probes both services and returns `{stt:{url,ok,error?,latencyMs},tts:{url,ok,error?,latencyMs,voices}}`. GET /api/tts/voices returns `{voices:[...]}` with engine metadata intact.
 - POST /api/stt/transcribe takes raw audio up to 20 MiB and returns `{text}`. POST /api/tts/speech takes `{text,voice?}` and streams the upstream audio with its content type. Disabled services return 503, upstream failures 502, with `{error}`.
+
+## Voice client as built
+
+- Settings → Voice uses the theme scope switch. Global edits PATCH /api/settings. Space edits PATCH /api/space/voice with only changed leaves. Same as global sends voice: null. Status and voice lists use the selected scope. Test rechecks both services and plays a sample with the selected voice. Auto-read is a device preference in localStorage.autoRead.
+- Chat and the terminal input line use the selected conversation's space on /api/stt/transcribe. The sheet in #dock measures against #chat. The textarea keeps the draft while .dict-mirror shows provisional words. Stop commits the final WAV transcription at the caret. Switching conversations cancels the take. Use ?micdebug=1 or type micdebug and tap the mic to see transitions.
+- Speak and auto-read send sentence chunks to /api/tts/speech?space=<id> so the server resolves the effective voice and parameters. Auto-read listens for new assistant items and say events in the open chat. Snapshots, edits and pin changes are silent. Three messages can wait behind the current one. Pressing the active speaker or leaving the chat stops playback and clears the queue.

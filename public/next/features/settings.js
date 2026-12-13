@@ -1,8 +1,8 @@
-// Settings: one sheet, colour themes only. A switch between the global theme and the current space's own,
-// then a card per theme, each drawn in its own colours. The scrim is clear, so the recolour shows behind it.
+import { mountVoiceSettings } from './voice-settings.js';
+import { voiceFor } from './voice.js';
 export function mount(AM) {
   const { esc, icon, themes, themeVars } = AM.ui;
-  let el = null, scope = 'global';
+  let el = null, scope = 'global', section = 'theme', signature;
 
   const open = () => !!(el && el.isConnected);
   const card = (k, name, on) => `<button class="th${on ? ' on' : ''}" data-theme="${esc(k)}" style="${themeVars(k || AM.state.theme)}"><span class="pv"><i></i><i></i><i></i></span><span class="tn">${esc(name)}</span>${icon('check', 'ck')}</button>`;
@@ -11,13 +11,20 @@ export function mount(AM) {
     if (!open()) return;
     const sp = AM.space();
     if (!sp) scope = 'global'; // a terminal in no space has only the global theme to change
+    const space = scope === 'space' ? sp : null;
+    if (section === 'voice') {
+      const next = JSON.stringify([scope, sp?.id, sp?.name, space?.voice, voiceFor(space)]);
+      if (signature === next && el.querySelector('#voice')) return;
+      signature = next;
+    }
     // A stored key the table no longer has is drawn as the default, which is what the window shows for it.
     const cur = scope === 'global' ? (themes[AM.state.theme] ? AM.state.theme : 'aimeros') : sp.theme;
     const mb = el.querySelector('.mb'), top = mb ? mb.scrollTop : 0;
     el.innerHTML = `<div class="grab"></div><div class="mh"><span class="grow">Settings</span><button class="ib sm" data-dismiss aria-label="Close">${icon('x')}</button></div>
-      <div class="mb"><div class="sec">Theme</div>
+      <div class="mb"><div class="seg"><button data-section="theme" class="${section === 'theme' ? 'on' : ''}">Theme</button><button data-section="voice" class="${section === 'voice' ? 'on' : ''}">Voice</button></div>
       <div class="seg"><button data-scope="global" class="${scope === 'global' ? 'on' : ''}">Global</button>${sp ? `<button data-scope="space" class="${scope === 'space' ? 'on' : ''}">${esc(sp.name)}</button>` : ''}</div>
-      <div class="themes">${scope === 'space' ? card('', 'Same as global', !themes[cur]) : ''}${Object.keys(themes).map((k) => card(k, themes[k].name, cur === k)).join('')}</div></div>`;
+      ${section === 'voice' ? '<form id="voice"></form>' : `<div class="themes">${scope === 'space' ? card('', 'Same as global', !themes[cur]) : ''}${Object.keys(themes).map((k) => card(k, themes[k].name, cur === k)).join('')}</div>`}</div>`;
+    if (section === 'voice') mountVoiceSettings(AM, el.querySelector('#voice'), space);
     el.querySelector('.mb').scrollTop = top;
   }
 
@@ -31,11 +38,14 @@ export function mount(AM) {
   }
 
   AM.on('settings.open', (want) => {
+    section = 'theme';
     scope = want === 'space' && AM.space() ? 'space' : 'global';
     el = document.createElement('div');
     el.id = 'settings'; el.className = 'msheet dyn';
     el.onclick = (e) => {
       if (e.target.closest('[data-dismiss]')) return AM.ui.closeOverlays();
+      const tab = e.target.closest('[data-section]');
+      if (tab) { section = tab.dataset.section; el.querySelector('.mb').scrollTop = 0; return draw(); }
       const th = e.target.closest('.th');
       if (th) return pick(th.dataset.theme);
       const sc = e.target.closest('[data-scope]');
@@ -45,6 +55,7 @@ export function mount(AM) {
     draw();
   });
 
+  AM.on('voice', () => { if (section === 'voice') draw(); });
   AM.on('state', draw);
   AM.on('select', draw);
 }

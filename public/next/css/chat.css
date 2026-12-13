@@ -4,8 +4,8 @@
    as short as .a or .u cannot reach another feature; every colour is a theme token; and the keyframes the
    shell already has (am-breathe, am-fade, am-pop, am-up) are reused. */
 
-/* iOS: chat.js keeps --h at the visual viewport's height, so the keyboard never covers the composer. */
-#app { height: var(--h, 100dvh); }
+/* iOS: chat.js keeps --vvh at the visual viewport's height, so the keyboard never covers the composer. */
+#app { height: var(--vvh, 100dvh); }
 
 /* ---------- header ---------- */
 #lhead { gap: 8px; }
@@ -144,19 +144,10 @@ body.show-thinking #lbody .th, body.show-thinking #lbody .meta { display: block;
 #newpill svg { width: 16px; height: 16px; }
 
 /* ---------- composer ---------- */
-#dock { flex: none; padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); background: linear-gradient(transparent, var(--bg) 30%); }
-#dock > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 #note { font-size: 13px; color: var(--fg-2); padding: 0 6px 6px; display: flex; gap: 8px; align-items: center; }
 #note.bad { color: var(--bad); }
 #note.warn { color: var(--warn); }
 #note button { margin-left: auto; color: var(--acc); font-weight: 600; padding: 4px; }
-#composer { background: var(--surface); border: 1px solid var(--line-2); border-radius: 24px; padding: 4px 6px 6px; position: relative; transition: border-color .2s, box-shadow .2s; }
-#composer:focus-within { border-color: var(--acc-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 8%, transparent); }
-#input { display: block; width: 100%; resize: none; border: 0; outline: 0; background: transparent; padding: 9px 10px 4px; font-size: 16px; line-height: 24px; max-height: 40vh; min-height: 37px; color: var(--fg); }
-#input::placeholder { color: var(--fg-3); }
-#composer .cmprow { display: flex; align-items: center; gap: 2px; height: 42px; }
-#composer .cmprow .grow { flex: 1; }
-#composer .cmprow.rec { display: none; }
 #chip { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 99px; background: var(--surface-2); color: var(--fg); font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; min-width: 0; cursor: pointer; }
 #chip .eff { color: var(--fg-3); font-weight: 500; }
 #chip .eff::before { content: "·"; margin: 0 6px 0 0; color: var(--fg-3); }
@@ -174,20 +165,6 @@ body.show-thinking #lbody .th, body.show-thinking #lbody .meta { display: block;
 #tip { position: absolute; right: 12px; bottom: 54px; background: var(--surface-3); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px 12px; font-size: 13px; color: var(--fg); box-shadow: 0 10px 30px var(--shadow); white-space: nowrap; animation: chat-fadein .15s var(--ease); z-index: 3; }
 #tip small { display: block; color: var(--fg-3); font-size: 12px; }
 
-/* recording surface */
-#recview { display: none; height: 37px; padding: 4px 10px 0; }
-#wave { width: 100%; height: 100%; display: block; }
-#composer.recording #input { display: none; }
-#composer.recording #recview { display: block; }
-#composer.recording .cmprow.idle { display: none; }
-#composer.recording .cmprow.rec { display: flex; }
-#composer.recording { border-color: var(--acc-line); }
-#composer .recdot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin: 0 8px 0 6px; animation: chat-red 1.4s infinite; }
-@keyframes chat-red { 50% { opacity: .35; } }
-#rtime { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--fg-2); }
-#composer .stopb { color: var(--fg); background: var(--surface-2); border-radius: 50% !important; }
-#composer.busy #input { pointer-events: none; }
-#composer.busy #input::placeholder { background: linear-gradient(90deg, var(--fg-3), var(--fg), var(--fg-3)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: chat-shimmer 1.8s linear infinite; }
 #tmic.on { color: var(--acc); }
 
 /* attachments */
@@ -274,4 +251,170 @@ body.show-thinking #lbody .th, body.show-thinking #lbody .meta { display: block;
   /* the header row also holds the drawer button and the chat/panes switch */
   #lhead { gap: 4px; }
   #lhead #more { width: 40px; }
+}
+#chat { --ctl: 44px; --fs: 18px; --lh: 26px; }
+#dock {
+  position: relative; z-index: 2; flex: 0 1 auto; min-height: 0; max-height: calc(100% - 100px);
+  display: flex; flex-direction: column; background: var(--surface);
+  border-top: 1px solid var(--line-2); border-radius: 22px 22px 0 0;
+  box-shadow: 0 -10px 24px var(--shadow);
+  padding-bottom: env(safe-area-inset-bottom);
+  transition: height .24s cubic-bezier(.2, .8, .2, 1);
+}
+#dock.sizing { transition: none; }
+#chat[data-manual="1"] #dock { height: var(--sheet-h); }
+/* dictating lifts it to half the panel, unless he has put it somewhere himself */
+#chat[data-manual="0"]:not([data-mic="idle"]) #dock { height: 52%; }
+/* the grabber shows 24px and answers to a finger: its touch area reaches 12px
+   into the chat above */
+.sheet-grab {
+  position: relative; flex: none; height: 24px; display: grid; place-items: center;
+  cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.sheet-grab::before { content: ""; position: absolute; inset: -12px 0 -4px; }
+.sheet-grab i { width: 40px; height: 5px; border-radius: 3px; background: var(--line-2); transition: background .15s, width .15s; }
+#dock.sizing .sheet-grab i { background: var(--fg-3); width: 52px; }
+.sheet-pct { position: absolute; right: 14px; top: 5px; font: 10.5px var(--mono); color: var(--fg-2); opacity: 0; transition: opacity .15s; }
+#dock.sizing .sheet-pct { opacity: 1; }
+.sheet-notes { flex: none; min-width: 0; padding: 0 14px; }
+#chat-mic-err, #chat-send-err { padding: 0 2px 6px; font-size: 12px; color: var(--bad); }
+#chat-send-err.sync { color: var(--fg-2); }
+/* ?micdebug: the microphone's last transitions, for a phone with no console
+   (mic.js makes it only when asked). Selectable, so it can be copied out. */
+.mic-debug { margin: 0 0 6px; padding: 5px 7px; max-height: 9.5em; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font: 10.5px/1.4 var(--mono); color: var(--fg-2); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.mic-debug[hidden] { display: none; }
+
+.sheet-shell { flex: 1; min-height: 0; display: grid; align-items: center; column-gap: 8px; padding: 0 12px 10px; cursor: text; }
+#chat[data-compact="1"] .sheet-shell {
+  grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 4px;
+  grid-template-areas: "attach field mic send";
+}
+#chat[data-compact="0"] .sheet-shell {
+  grid-template-columns: var(--ctl) minmax(0, 1fr) auto minmax(0, 1fr) var(--ctl);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "atts atts atts atts atts" "field field field field field" "attach wl mic wr send";
+}
+#atts { grid-area: atts; }
+.sheet-field { grid-area: field; }
+.sheet-attach, .dict-discard { grid-area: attach; }
+.sheet-wing.wl { grid-area: wl; }
+.sheet-wing.wr { grid-area: wr; }
+.sheet-mic { grid-area: mic; }
+.sheet-send { grid-area: send; }
+
+/* the controls */
+.sheet-btn {
+  flex: none; width: var(--ctl); height: var(--ctl); border-radius: calc(var(--ctl) / 2);
+  display: inline-flex; align-items: center; justify-content: center; color: var(--fg-2);
+  transition: background .15s, color .15s, transform .1s, opacity .15s;
+}
+.sheet-btn:active { transform: scale(.93); }
+.sheet-btn:disabled { opacity: .4; pointer-events: none; }
+.sheet-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.sheet-btn.tonal { background: var(--acc-soft); color: var(--acc); }
+.sheet-btn.solid { background: var(--acc); color: var(--acc-ink); }
+.sheet-ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sheet-btn.solid .sheet-ic { stroke-width: 2.4; }
+@media (hover: hover) {
+  .sheet-btn.ghost:hover { background: var(--surface-2); color: var(--fg); }
+  .sheet-btn.tonal:hover { background: var(--acc-soft); }
+  .sheet-btn.solid:hover { background: var(--acc); }
+  .sheet-grab:hover i { background: var(--fg-3); width: 52px; }
+}
+/* ↑ has nothing to send — except during a take, when it ends the take */
+#chat[data-cansend="0"]:not([data-mic="rec"], [data-mic="failed"]) .sheet-send { background: var(--surface-3); color: var(--fg-3); pointer-events: none; }
+#chat[data-mic="busy"] :is(.sheet-mic, .sheet-send) { opacity: .4; pointer-events: none; }
+.sheet-send.sending { animation: send-pulse .8s ease-in-out infinite; }
+@keyframes send-pulse { 50% { opacity: .35; } }
+/* the mic: one of four in the resting row, the big centre button once the sheet
+   opens. Between the tap and the browser handing over the microphone it pulses;
+   during a take it is ■. */
+.sheet-mic { flex-direction: column; gap: 2px; }
+.sheet-mic.busy { animation: send-pulse 1s ease-in-out infinite; }
+.sheet-cap { display: none; font-size: 9px; font-weight: 700; letter-spacing: .09em; }
+.sheet-ic.i-stop { display: none; fill: currentColor; stroke: none; }
+#chat[data-compact="0"] .sheet-mic { width: 58px; height: 58px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--acc-soft); }
+#chat[data-compact="0"] .sheet-mic .i-mic { width: 25px; height: 25px; }
+#chat:is([data-mic="rec"], [data-mic="failed"]) .sheet-mic { background: var(--bad); color: #fff; box-shadow: none; }
+#chat[data-mic="rec"] .sheet-mic { animation: dict-ring 1.6s ease-out infinite; }
+#chat:is([data-mic="rec"], [data-mic="failed"]) .sheet-mic .i-mic { display: none; }
+#chat:is([data-mic="rec"], [data-mic="failed"]) .sheet-mic .i-stop { display: block; width: 15px; height: 15px; }
+#chat:is([data-mic="rec"], [data-mic="failed"]) .sheet-mic .sheet-cap { display: block; }
+@keyframes dict-ring { from { box-shadow: 0 0 0 0 rgba(239, 100, 97, .45); } to { box-shadow: 0 0 0 12px rgba(239, 100, 97, 0); } }
+/* ✕ stands where attach stood for as long as there is a take to throw away */
+#chat:is([data-mic="rec"], [data-mic="busy"], [data-mic="failed"]) .sheet-attach { display: none; }
+.dict-discard { color: var(--bad); }
+
+/* one text, two layers: the textarea he types in, and a mirror that shows a
+   take arriving at the caret. Same box, same type — a piece does not move or
+   change size as it lands. */
+.sheet-field { position: relative; min-width: 0; display: flex; align-self: stretch; }
+#chat[data-compact="0"] .sheet-field { padding: 0 4px 4px; }
+#input, .dict-mirror {
+  width: 100%; min-height: var(--ctl); margin: 0; padding: calc((var(--ctl) - var(--lh)) / 2) 4px;
+  font-family: var(--sans); font-size: var(--fs); line-height: var(--lh); letter-spacing: -.008em;
+  color: var(--fg); background: transparent; border: 0; border-radius: 0; outline: 0; resize: none;
+  overflow-y: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere;
+  scrollbar-width: none; -webkit-appearance: none; appearance: none;
+}
+#input::-webkit-scrollbar, .dict-mirror::-webkit-scrollbar { display: none; }
+#input::placeholder { color: var(--fg-3); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#input.send-fail { box-shadow: inset 0 -2px 0 var(--bad); }
+.dict-mirror { position: relative; cursor: text; }   /* the caret's offsetTop is measured from here (mic.js follow()) */
+/* While a take is on screen the textarea stays in the page, unseen — never
+   display:none — so ■ can hand it the keyboard inside the tap. */
+#chat:not([data-mic="idle"]) #input { position: absolute; inset: 0; height: 100% !important; opacity: 0; pointer-events: none; }
+#chat[data-fill="1"] :is(#input, .dict-mirror) { height: 100% !important; max-height: none !important; }
+.dict-live { color: var(--acc); }
+.dict-hint { color: var(--fg-3); }
+#chat[data-mic="busy"] .dict-live { opacity: .5; }
+.dict-caret {
+  display: inline-block; width: 2px; height: 1.05em; margin: 0 1px -0.16em;
+  background: var(--acc); border-radius: 1px; animation: dict-blink 1s steps(2, jump-none) infinite;
+}
+#chat:is([data-mic="busy"], [data-mic="failed"], [data-mic="done"]) .dict-caret { display: none; }
+@keyframes dict-blink { to { opacity: 0; } }
+/* the piece that just landed, for the moment it takes to see where it went */
+.dict-live.dict-landed { color: inherit; border-radius: 5px; padding: 1px 0; background: var(--acc-soft); animation: dict-landed 1.4s ease-out forwards; }
+@keyframes dict-landed { 60% { background: var(--acc-soft); } to { background: transparent; } }
+
+/* either side of the mic: the waveform while he speaks (the newest bar next to
+   the button), then the clock, then what the engine is doing, in words */
+.sheet-wing { min-width: 0; height: 58px; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 12px; color: var(--fg-2); }
+#chat[data-compact="1"] :is(#atts, .sheet-wing) { display: none; }
+.sheet-wing > * { display: none; }
+#chat[data-mic="rec"] .dict-wave { display: flex; }
+#chat[data-mic="rec"] :is(.dict-dot, .dict-clock), #chat[data-mic="busy"] .dict-spin { display: block; }
+#chat:is([data-mic="busy"], [data-mic="failed"], [data-mic="done"]) .dict-status { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#chat[data-mic="failed"] .dict-status { color: var(--bad); }
+#chat[data-mic="done"] .dict-status { color: var(--ok); }
+#chat[data-mic="done"] .dict-status::before { content: "✓ "; font-weight: 700; }
+.dict-wave { flex: 1; min-width: 0; height: 26px; align-items: center; gap: 3px; overflow: hidden; }
+.wl .dict-wave { justify-content: flex-end; }
+.dict-bar-i { flex: none; width: 3px; height: 100%; border-radius: 2px; background: var(--acc); transform: scaleY(.08); transition: transform .09s linear; }
+.dict-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: dict-pulse 1.2s ease-in-out infinite; }
+@keyframes dict-pulse { 50% { opacity: .35; } }
+.dict-clock { flex: none; font: 500 13px var(--mono); color: var(--fg); font-variant-numeric: tabular-nums; }
+.dict-spin { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--acc); animation: dict-spin .7s linear infinite; }
+@keyframes dict-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #dock { transition: none; }
+  .dict-dot, .dict-caret, .dict-live.dict-landed, #chat[data-mic="rec"] .sheet-mic { animation: none; }
+  .dict-bar-i { transition: none; }
+}
+.sheet-head { display: flex; align-items: center; padding: 0 10px; }
+.sheet-grab { flex: 1; }
+#dock #ring { width: 44px; height: 44px; }
+#chip { max-width: 60%; }
+#chip span { overflow: hidden; text-overflow: ellipsis; }
+#dock .sheet-grab i { background: var(--fg-3); }
+#dock .sheet-shell { flex: 1 1 auto; }
+#dock .sheet-btn { padding: 0; }
+#dock .sheet-btn[hidden], #dock .dict-mirror[hidden] { display: none; }
+#pinbar .pact button[data-speak], #msgs :is(.sl,.afoot) button[data-speak] { margin: 0; width: 44px; height: 44px; font-size: 21px; justify-content: center; background: var(--surface-2); }
+#msgs button[data-speak][aria-pressed=true] { color: var(--acc); }
+@media (max-width: 899px) {
+  #chat { --fs: 20px; --lh: 28px; }
+  body[data-kb="1"] #app { position: fixed; inset: var(--vvt) 0 auto; }
+  body[data-kb="1"] #dock { padding-bottom: 0; }
 }
