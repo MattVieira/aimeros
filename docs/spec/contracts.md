@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built)
 
 ## Build rules
 
@@ -283,4 +283,53 @@ systemctl --user restart aimeros-next        # after your push, to run what you 
 curl -s http://127.0.0.1:7331/api/state | head -c 300
 ```
 
-The new UI is at http://127.0.0.1:7331/next/ and on the tailnet at https://host.tailnet.ts.net:10001/next/. `aimeros.service` on 7330 is the captain's live app. Leave it running.
+The new UI is at http://127.0.0.1:7331/next/. It is not on the tailnet: publishing it there (`tailscale serve` on `:10001`) needs the captain's word, and `:10000` is the only approved one. `aimeros.service` on 7330 is the captain's live app. Leave it running.
+
+## T1 as built
+
+What the first card decided where the sections above left room. Later cards build on these.
+
+**Store**
+
+- An op is keyed `op`: `store.apply({ op: 'pane.open', space, pane, background })`. `space` is always a space id.
+- `apply` throws `{status: 400}` on an op it does not know or one missing a field, and writes nothing.
+- An op that changes nothing (a switch to the active pane, an unknown pane id, the same aim) appends no line and emits no `change`. `reduce` returns the same object then, so `next === state` tells you.
+- `pane.open` with `background` leaves `active` as it was, `null` included. The first pane of a space opened in the background is not active.
+- `pane.open` with an id that is already open changes nothing. A new pane starts with `frameable: null, reason: null`, and `by` defaults to `"user"`.
+- `pane.patch` sets both `frameable` and `reason`. One left out of `patch` becomes `null`.
+- The aim is folded in `reduce`: whitespace runs become one space, then trim, then 200 chars. Read the stored value back instead of echoing the request's.
+
+**Routes**
+
+- `ctx.spaceFor({space, terminal})` returns the space's object from the state (`id`, `name`, `folder`, `tabs`, `convs`, `panes`, `active`, …), not the id. It tries `space` first, then `terminal`, and throws the 404 when neither finds one.
+- `ctx.act(kind, space, extra)`: `space` is the space id. `by` defaults to `"user"`, so an agent's change passes it: `ctx.act('pane.open', space.id, { by: body.terminal || 'user', pane: id, title })`.
+- `ctx.terminals` is a function. `ctx.refresh()` returns a promise that settles once the list is re-read. The state push follows 80 ms later.
+- A handler that returns a value gets it sent as 200 JSON. One that returns `undefined` must have answered on `res` itself.
+- The guard and the body parser run only for a path a route file registered. Today's routes in `server.js` are not guarded.
+- An exact path wins over a `/*` prefix, and a longer prefix over a shorter one.
+- `body` is `{}` for anything but a POST. A body that is not JSON is a 400, one past 1 MiB a 413.
+- `model.state()` returns the same object until something changes, and `rev` goes up only then. Treat it as read-only.
+
+**Model**
+
+- A tab's terminal belongs to the space that holds the tab, whatever its `herdr.space` label says. Every other terminal follows the label, then its ancestors. A label naming a space the doc no longer has counts as no space.
+- A terminal that is in a space but is no tab's first terminal (a second block in a tab) comes after the tab trees in `convs`, at depth 0 with `tab: null`.
+- `loose` is flat: a child of a loose terminal is listed at depth 0 too, with its `parent` set.
+- `conv.state` is always `"live"` today. `server.js` lists terminals without `all`, so a finished terminal is not in the state, and a tab whose terminal finished keeps its `terminal` address with no conversation behind it.
+- `conv.agent` is `"claude-code"`, `"codex"` or `null`. `conv.fg` is the foreground program's base name, or `null`.
+
+**herdr**
+
+- `mutate`'s edit may be async. It runs again on every retry, so it must be safe to run twice.
+- `mutate` refuses a doc that was never written (`null`) with the same 409.
+- `lib/herdr.js` does not start terminals. A route that needs one calls `ctx.hc.call('terminal.run', …)` as "herdr" above describes.
+- `herdr.close()` ends its subscription line. Only tests call it.
+
+**Test helpers**
+
+- `boot()` and `core()` put the scratch env into the test process's own `process.env` and delete every other `HC_*`. Any `new Hc()` in that test file, `lib/herdr.js`'s included, lands on the scratch core. Call one of them before anything that starts `hc`.
+- `core()` is the scratch core without a server: `{ hc, env, dir, stop }`. `closeHc(hc)` ends an `Hc` client for good, which a test process needs before it can exit.
+- `boot()` resolves once `/api/state` shows every seeded space and terminal. Seeded tabs have `name: ""` and ids like the Herdr app's (`sp…`, `tb…`).
+- `t.api` and `t.get` throw an `Error` whose message is the server's `error`, with `.status` and `.body`.
+- `t.env` carries `AIMEROS_URL`, `AIMEROS_PORT` and `AIMEROS_STATE` for a child process. `t.log()` is the server's output so far.
+- `boot({spaces})` takes `{name, tabs}` with `tabs` a count. One file should boot once, in `test.before`, and stop in `test.after`.
