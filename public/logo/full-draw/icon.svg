@@ -1,6 +1,5 @@
+<!-- the 16px cut (heavier bowstring, no star): Chrome lays a favicon out larger than the tab draws it, so a width query can't pick the cut -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><style>
   .m{color:#996114;fill:#996114}
   @media (prefers-color-scheme:dark){.m{color:#f3bf60;fill:#f3bf60}}
-  /* tab size: the 16px cut of the mark, heavier bowstring and no star */
-  @media (max-width:20px){.s{stroke-width:1.2}.star{display:none}}
-</style><g class="m"><path class="s" fill="none" stroke="currentColor" stroke-width=".72" d="M4 .6L1 8L4 15.4"/><path fill-rule="evenodd" d="M3 0Q16 8 3 16Q11 8 3 0"/><path fill-rule="evenodd" d="M0 7H11L10 4.5L16 8L10 11.5L11 9H0Z"/><path class="star" fill-rule="evenodd" transform="translate(13.5 2) scale(.45)" d="M0 -4Q.6 -.6 4 0Q.6 .6 0 4Q-.6 .6 -4 0Q-.6 -.6 0 -4"/></g></svg>
+</style><g class="m"><path fill="none" stroke="currentColor" stroke-width="1.2" d="M4 .6L1 8L4 15.4"/><path fill-rule="evenodd" d="M3 0Q16 8 3 16Q11 8 3 0"/><path fill-rule="evenodd" d="M0 7H11L10 4.5L16 8L10 11.5L11 9H0Z"/></g></svg>
