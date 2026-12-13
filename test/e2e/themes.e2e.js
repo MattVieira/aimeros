@@ -149,5 +149,10 @@ test('every theme has the same keys, 16 terminal colours, and body text that rea
     // a light theme is one whose background is the lighter of the two
     assert.equal(!!th.light, lum(th.bg) > lum(th.fg), `${k}: light`);
   }
-  assert.deepEqual(await t.errors, [], 'the console stayed clean');
+  // what the terminal is handed: xterm's own key names, in ansi's order
+  const term = await page.evaluate(() => import('/next/themes.js').then((m) => m.termTheme(window.AM.ui.theme())));
+  const d = themes.dracula;
+  assert.deepEqual([term.background, term.foreground, term.black, term.red, term.white, term.brightBlack, term.brightWhite], [d.bg, d.fg, d.ansi[0], d.ansi[1], d.ansi[7], d.ansi[8], d.ansi[15]]);
+  assert.equal(Object.keys(term).length, 21);
+  assert.deepEqual(t.errors, [], 'the console stayed clean');
 });

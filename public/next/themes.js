@@ -44,3 +44,11 @@ const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${
 // Every colour token the stylesheets read, as one inline style: on :root it themes the window, on a row that row.
 // A key the table does not have falls back to the default theme, so a stale stored key never leaves the page bare.
 export const themeVars = (k) => { const t = THEMES[k] || THEMES.aimeros, l = t.light; return `--bg:${t.bg};--bg-2:${t.bg2};--surface:${t.s1};--surface-2:${t.s2};--surface-3:${t.s3};--fg:${t.fg};--fg-2:${t.fg2};--fg-3:${t.fg3};--hi:${l ? '#000' : '#fff'};--acc:${t.acc};--acc-ink:${t.ink};--acc-soft:${rgba(t.acc, 0.14)};--acc-line:${rgba(t.acc, 0.45)};--ok:${t.ok};--warn:${t.warn};--bad:${t.bad};--brand:${l ? '#996114' : '#f3bf60'};--line:${l ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)'};--line-2:${l ? 'rgba(0,0,0,.17)' : 'rgba(255,255,255,.12)'};color-scheme:${l ? 'light' : 'dark'}`; };
+
+// A table entry (or the `theme` event's payload) as an xterm.js theme: the terminal sits on the left half's
+// own background, with the theme's 16 colours.
+const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
+export const termTheme = (t) => ({
+  background: t.bg, foreground: t.fg, cursor: t.acc, cursorAccent: t.bg, selectionBackground: rgba(t.acc, 0.35),
+  ...Object.fromEntries(t.ansi.map((c, i) => [i < 8 ? ANSI[i] : 'bright' + ANSI[i - 8][0].toUpperCase() + ANSI[i - 8].slice(1), c])),
+});
