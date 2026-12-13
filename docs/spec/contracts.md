@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built)
 
 ## Build rules
 
@@ -357,3 +357,17 @@ What the herdr-writes card decided where the sections above left room.
 7. **`tab/close` kills and does not remove.** Every terminal in the tab is killed, not just the first. They stay as finished terminals in `hc ls --all` until someone runs `hc rm`. The last-tab 409 and the unknown-tab 404 are checked before anything dies.
 8. **Order.** `ids` that is not a list of strings is a 400. A list that is not exactly the current ids (one missing, one extra, one twice) is a 409 and changes nothing.
 9. **What an act carries.** `space.rename` adds `{name}`. `space.new` and `tab.new` add `{tab, terminal}`. `tab.rename` adds `{tab, name}`, `tab.close` `{tab}`, `tab.order` nothing. `space.order` has `space: null`. `conv.rename` adds `{terminal, title}`, plus `{tab}` when it renamed a tab, its `space` is null for a loose terminal, and its `by` is always `"user"` because `terminal` in that body is the target. Everywhere else `by` is `body.terminal` or `"user"`.
+
+## T5 as built
+
+What the CLI card decided where the sections above left room.
+
+1. **`lib/cli.js` exports `parse`, `format` and `USAGE`.** `parse(argv, env, cwd)` returns `{verb, json, method, path, body?}`, or `{usage}`, or `{local: "help" | "skill" | "install", …}`. `verb` is `pane.open`, `pane.list`, `pane.switch`, `pane.close`, `space.aim`, `space.aim.set`, `space.aim.clear`, `space.show` or `say`. `format(verb, reply, req)` returns `{out: [stdout lines], note?}`. `bin/aimeros` only fetches, prints and exits.
+2. **A named space is sent alone.** With `--space` or `$AIMEROS_SPACE` the body carries `space` and no `terminal`, so the server sees `by: "user"` on that call. Sending both would let `spaceFor` fall back to the terminal's own space when the name matches nothing, and a typo in `--space` would then write to the wrong space instead of failing.
+3. **"Does not know panes yet"** is printed for a 404 whose body is `{"error": "not found"}` or is not JSON, which is the server's answer to a path with no route. A route's own 404 (`no pane "x" in this space`, `not in a space: pass --space`) is printed as it came, exit 1. A route the CLI calls must not answer a 404 with exactly `not found`.
+4. **What each verb prints.** `pane open`: the id, also when the pane was already open. `pane switch`: `switched to <id>`. `pane close`: `closed <id>`. `pane list`: `<* or space> <id>  <kind>  <title>  <path or url>`, two spaces between fields. `space aim set`: the line as the server stored it. `space aim clear`: `aim cleared`. `space aim` reads `GET /api/space/show` and prints `aim`. `space show`: `space:`, `aim:`, `id:`, `folder:`, then `tabs:` with one line per conversation (`<terminal>  <agent or shell>  <status or ->  <title>`, indented two spaces per depth, and a tab with no live terminal as `<terminal or ->  -  finished  <name or id>`), then `panes:` with the `pane list` lines indented two spaces.
+5. **An empty answer** prints nothing on stdout and a note on stderr (`no panes open`, `no aim set`), exit 0.
+6. **`--json`** is taken by every `pane` and `space` verb and prints the response body as the server sent it.
+7. **Flags.** They may sit anywhere, `--flag=value` works, `--` ends them, and one the grammar does not have is exit 2. `pane switch`, `pane close` and `space aim set` join their remaining words with a space, so an unquoted title works. `say` is parsed as before: only `--to` is a flag and every other word is text, dashes included. It falls back to `$HC_TERMINAL` as the terminal, and so do the space-scoped verbs.
+8. **`aimeros` with no arguments, `--help`, `-h` and `help`** print the usage on stdout, exit 0. A server that is down is exit 1 with `aimeros: cannot reach <url>: ECONNREFUSED`.
+9. **`skill install`** resolves `--dir` against the cwd, defaults to `$HOME/.claude/skills`, creates the folders, overwrites an older copy and prints the path it wrote. This card installed it nowhere on this machine.
