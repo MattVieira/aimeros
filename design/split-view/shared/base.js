@@ -45,8 +45,9 @@
     gh: '<path class="f" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>',
   };
   const icon = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${ICONS[n] || ''}</svg>`;
-  let lid = 0;
-  const logo = () => { const m = 'lm' + (++lid); return `<svg class="logo" viewBox="0 0 64 64" style="stroke-width:0"><defs><mask id="${m}" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M27 37L54 10" stroke="#000" stroke-width="11" stroke-linecap="butt"/></mask></defs><circle cx="27" cy="37" r="19" fill="none" style="stroke:var(--acc)" stroke-width="5.5" mask="url(#${m})"/><circle cx="27" cy="37" r="7" style="fill:var(--acc)"/><path d="M27 37L54 10M47 8v9h9" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--fg)" stroke-width="4.6"/></svg>`; };
+  // Full Draw, the identity from MNC-351 (public/logo/full-draw/mark.svg). It keeps its own gold in
+  // every theme, with the darker cut on light ones: the same pair the favicon switches between.
+  const logo = () => `<svg class="logo" viewBox="0 0 16 16" style="stroke-width:0;stroke-linecap:butt;stroke-linejoin:miter;color:var(--brand);fill:var(--brand)"><path fill="none" stroke="currentColor" stroke-width=".72" d="M4 .6L1 8L4 15.4"/><path fill-rule="evenodd" d="M3 0Q16 8 3 16Q11 8 3 0"/><path fill-rule="evenodd" d="M0 7H11L10 4.5L16 8L10 11.5L11 9H0Z"/><path fill-rule="evenodd" transform="translate(13.5 2) scale(.45)" d="M0 -4Q.6 -.6 4 0Q.6 .6 0 4Q-.6 .6 -4 0Q-.6 -.6 0 -4"/></svg>`;
 
   // ---------- canned data ----------
   const CONVS = [
@@ -211,7 +212,7 @@ for await (const img of pool.ordered(manifest.images)) {
   };
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   // every colour token the stylesheet reads, as one inline style: on :root it themes the window, on a row it themes that row
-  const themeVars = (k) => { const t = THEMES[k], l = t.light; return `--bg:${t.bg};--bg-2:${t.bg2};--surface:${t.s1};--surface-2:${t.s2};--surface-3:${t.s3};--fg:${t.fg};--fg-2:${t.fg2};--fg-3:${t.fg3};--hi:${l ? '#000' : '#fff'};--acc:${t.acc};--acc-ink:${t.ink};--acc-soft:${rgba(t.acc, 0.14)};--acc-line:${rgba(t.acc, 0.45)};--ok:${t.ok};--warn:${t.warn};--bad:${t.bad};--line:${l ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)'};--line-2:${l ? 'rgba(0,0,0,.17)' : 'rgba(255,255,255,.12)'};color-scheme:${l ? 'light' : 'dark'}`; };
+  const themeVars = (k) => { const t = THEMES[k], l = t.light; return `--bg:${t.bg};--bg-2:${t.bg2};--surface:${t.s1};--surface-2:${t.s2};--surface-3:${t.s3};--fg:${t.fg};--fg-2:${t.fg2};--fg-3:${t.fg3};--hi:${l ? '#000' : '#fff'};--acc:${t.acc};--acc-ink:${t.ink};--acc-soft:${rgba(t.acc, 0.14)};--acc-line:${rgba(t.acc, 0.45)};--ok:${t.ok};--warn:${t.warn};--bad:${t.bad};--brand:${l ? '#996114' : '#f3bf60'};--line:${l ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.07)'};--line-2:${l ? 'rgba(0,0,0,.17)' : 'rgba(255,255,255,.12)'};color-scheme:${l ? 'light' : 'dark'}`; };
 
   // Hosts known to send X-Frame-Options / frame-ancestors. The real build asks the server to
   // check the response headers; the mock only needs to show both outcomes.
