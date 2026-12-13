@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built)
 
 ## Build rules
 
@@ -343,3 +343,17 @@ What the panes card decided where the sections above left room.
 3. **`frame-ancestors` is open only with a bare `*` source.** `https://*.example.com` is not frameable. With several policies, every one has to allow it. Any `x-frame-options` value refuses, and `reason` is the header in lower case: `x-frame-options: deny`, `content-security-policy: frame-ancestors 'none'`.
 4. **A failed check is not retried.** The pane keeps `frameable: null` with the error in `reason` (`timeout`, `ENOTFOUND`, …). Opening the same URL again or restarting the server does not check again. Close it and open it to get a new check.
 5. **`GET /api/files` takes `?terminal=` as well as `?space=`.** A space with no folder, or one that is gone, answers `{folder, files: []}`. Inside a git repo the list has any depth and includes dot folders git would track; the three-level walk is only for a folder outside one.
+
+## T3 as built
+
+What the herdr-writes card decided where the sections above left room.
+
+1. **A write turns `1.0` into `1`.** `herdr.mutate` reads the doc into JS and writes it back as JSON, which has one number type. After the first write the three `size: {weight: 1.0}` blocks in the captain's doc read `weight: 1`. The values are equal and nothing else moves, so compare `doc.get` results as parsed values, not as text. Every write through `lib/herdr.js` does this, whichever route asks.
+2. **Names.** One line: whitespace runs become one space, then trim. At most 80 characters, counted as code points, and a longer one is a 400, not cut. A space's name must not be empty. A tab's name and a conversation's title may be: `""` (or no field) clears it, and the title falls back as "Titles" says.
+3. **`tab/rename` and `conv/rename` on a tab's first terminal are the same write:** `tabs[].name`, then the `aimeros.title` label comes off that terminal, since the label outranks the name. Any other terminal gets the label, and a terminal hc does not know is a 404.
+4. **`where` is rewritten only where it is wrong.** After `space/rename`, `tab/order` and `tab/close`, every terminal in every tab of that space (all blocks, not just the first) should read `<space name> / <position from 1>`. A terminal whose label already says so in the last terminal list is not touched. `tab/new` labels its own terminal at start and rewrites the rest only when the space's name or tab count changed between its read and its write. `space/order` changes no label.
+5. **`space/new`'s folder** is trimmed, a leading `~` or `~/` becomes the home directory, and it must then be an absolute path to an existing directory (a symlink to one counts). Anything else is a 400 and starts nothing. It is stored without a trailing slash. The space goes last in `spaces`.
+6. **A new tab's terminal starts before the doc write** and is killed when the write fails. `run` left out means `"shell"`. A program hc cannot start (no `claude` on the core's PATH, a folder that is gone) is a 409. A space with no folder starts it in the core's own.
+7. **`tab/close` kills and does not remove.** Every terminal in the tab is killed, not just the first. They stay as finished terminals in `hc ls --all` until someone runs `hc rm`. The last-tab 409 and the unknown-tab 404 are checked before anything dies.
+8. **Order.** `ids` that is not a list of strings is a 400. A list that is not exactly the current ids (one missing, one extra, one twice) is a 409 and changes nothing.
+9. **What an act carries.** `space.rename` adds `{name}`. `space.new` and `tab.new` add `{tab, terminal}`. `tab.rename` adds `{tab, name}`, `tab.close` `{tab}`, `tab.order` nothing. `space.order` has `space: null`. `conv.rename` adds `{terminal, title}`, plus `{tab}` when it renamed a tab, its `space` is null for a loose terminal, and its `by` is always `"user"` because `terminal` in that body is the target. Everywhere else `by` is `body.terminal` or `"user"`.
