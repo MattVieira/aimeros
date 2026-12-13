@@ -40,4 +40,4 @@ AIMEROS_PORT=7330
 
 Set `AIMEROS_HOST` to your Tailscale IP to reach it from your phone. `.env.example` lists the other variables.
 
-Dictation is optional. It needs a Whisper server at `AIMEROS_WHISPER`, and browsers only hand over the microphone on HTTPS or localhost. On Tailscale, `tailscale serve` gives you HTTPS.
+Configure dictation and spoken replies in **Settings → Voice**, globally or for one space. Empty service URLs turn them off. The [voice setup guide](skill/voice-setup.md) covers local Whisper and VoxCPM services and the CLI. Microphone access requires HTTPS or localhost. On Tailscale, `tailscale serve` gives you HTTPS.

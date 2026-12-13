@@ -1,0 +1,51 @@
+# Set up voice for the user
+
+## 1. Find the services
+
+For “set up voice for me”, configure global defaults and verify the caller's space. If the user asks for only this space, use `--space <id>` throughout. Check existing settings first so working URLs and voice choices survive.
+
+```sh
+aimeros settings get --global voice
+aimeros settings get voice
+aimeros voice status
+ss -ltnp
+docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+systemctl --user list-units --type=service --all | grep -Ei 'whisper|voxcpm|speech|stt|tts'
+```
+
+Run discovery on the host running aimeros. Loopback URLs resolve there. If a tool is missing, use the other checks. Probe the discovered ports and these common defaults even when both settings are empty.
+
+```sh
+stt=http://127.0.0.1:8878
+tts=http://127.0.0.1:8883
+curl -fsS --max-time 5 "$stt/health"
+curl -fsS --max-time 5 "$stt/openapi.json" | grep -Eo '"/(transcribe|v1/audio/transcriptions)"'
+curl -fsS --max-time 5 "$tts/v1/voices"
+```
+
+- **Dictation** uses faster-whisper to turn audio into text. Look for multipart POST `/transcribe` with `file` and optional `language`. For an OpenAI-compatible server, set `stt` to its full `/v1/audio/transcriptions` URL. The proxy sends model `whisper-1`. A missing OpenAPI document alone says little. Verify by transcribing audio in step 3.
+- **Read aloud** uses VoxCPM to turn text into speech. Check for a voice list and POST `/v1/audio/speech`. Set `tts` to the base before `/v1`. Pick a listed ID matching the user's language, using `langs` when available. Preserve an existing valid choice. If the engine has only a default voice, use `null`.
+- **Missing service** — check for a stopped matching user unit or container and start it if appropriate. If absent, follow [voice-install.md](voice-install.md) or `aimeros --skill voice-install` for just that engine. Repeat the probes until the endpoints respond. Use trusted services since they receive microphone audio or message text.
+
+## 2. Save the working endpoints
+
+Replace the example ID with the actual ID from the list. Omit fields already configured correctly. Leave language automatic unless the user requested a language. The last two fields tune VoxCPM and can be omitted for other engines.
+
+```sh
+voice_id='replace-with-listed-id'
+aimeros settings set --global voice.stt.url "$stt" voice.tts.url "$tts" \
+  voice.tts.voice "$voice_id" voice.tts.params.cfg_value 2 voice.tts.params.inference_timesteps 14
+```
+
+## 3. Verify from the user's space
+
+```sh
+aimeros voice status
+aimeros voice test "olá, tudo bem?"
+```
+
+Use a short phrase in the selected voice's language. Require both `ok` values and compare `spoken` with `transcribed`, allowing punctuation and case. The CLI feeds generated audio straight into transcription. It does not play sound or exercise browser permissions.
+
+If global probes pass but the space fails, inspect `aimeros space show --json` and [settings.md](settings.md) for stale overrides. If a probe fails, check the URL, port and service logs. If the text differs, check the voice ID and language, then repeat the test. Report any remaining failure specifically.
+
+Once verified, tell the user what you found and configured, which voice you chose, and to refresh aimeros. For dictation, use HTTPS or localhost and allow microphone access.

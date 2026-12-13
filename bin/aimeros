@@ -12,7 +12,10 @@ async function main() {
   const cmd = parse(process.argv.slice(2), process.env, process.cwd());
   if (cmd.usage) die(2, cmd.usage);
   if (cmd.local === 'help') return console.log(cmd.text);
-  if (cmd.local === 'skill') return process.stdout.write(fs.readFileSync(path.join(ROOT, 'docs', 'agents.md'), 'utf8'));
+  if (cmd.local === 'skill') {
+    const file = cmd.topic ? path.join(ROOT, 'skill', cmd.topic + '.md') : path.join(ROOT, 'docs', 'agents.md');
+    return process.stdout.write(fs.readFileSync(file, 'utf8'));
+  }
   if (cmd.local === 'install') {
     const to = path.join(cmd.dir, 'aimeros', 'SKILL.md');
     fs.mkdirSync(path.dirname(to), { recursive: true });

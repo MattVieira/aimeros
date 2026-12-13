@@ -1,0 +1,20 @@
+## Panes: a file or a page beside the conversation
+
+Open a pane when the user will read or watch something longer than a message: a status page they should watch while you work, a plan they will approve, a result they will read.
+
+```sh
+aimeros pane open docs/status.html                 # prints the pane id, e.g. p3k9x2
+aimeros pane open https://example.com --title "Example" --background
+aimeros pane list                                  # <id>  <kind>  <title>  <path or url>, * marks the active one
+aimeros pane switch plan.md                        # by id or by title; prints "switched to <id>"
+aimeros pane close plan.md                         # by id or by title; prints "closed <id>"
+```
+
+- **What opens.** A path on this machine, relative to your cwd or absolute, or an `http(s)://` URL. Markdown is rendered. HTML runs live with the files beside it, so a page can load its own CSS, scripts and images by relative path. An image shows as the image, any other file as text.
+- **A file pane follows its file.** aimeros reloads the pane each time the file changes on disk. For a status page, open it once and keep rewriting the file.
+- **Opening the same target again** switches to the pane that is already open and prints its id. Run `pane open` freely.
+- **Panes belong to the space.** They stay open across conversations and after you finish, so the next agent in the space sees them in `pane list`. Close a pane when its content is done with.
+- **`--background`** opens the pane and leaves the user looking at what they had. Use it for anything they did not just ask to see. Without it the new pane becomes the active one.
+- **`--title`** names the pane's handle. The default is the file name, or the URL's host and path.
+- **Two panes with the same title** make a title ambiguous: the error lists their ids, and you pick one by id.
+- **A site that refuses framing** shows as a card with an "Open in browser" link. For your own output, open the file.
