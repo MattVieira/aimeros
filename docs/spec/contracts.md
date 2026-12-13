@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built) · [T6 as built](#t6-as-built)
 
 ## Build rules
 
@@ -468,3 +468,39 @@ What the panes card decided in the browser where the sections above left room.
 11. **The picker's URL field** adds `https://` when there is no scheme and sends `new URL(…).href`, so `github.com` and `https://github.com/` are the same pane. It calls `AM.phone('panes')` only on the phone and only after the open succeeded.
 12. **Tests.** A refused frame and a pane page's refused request are logged by the browser as console errors. `panes.e2e.js` filters those out of `t.errors` and asserts the rest is empty.
 13. **Under T10's cover.** No pane node sets a `z-index`, so `#view::after` covers them all during a divider drag. A hidden right half is `display: none`, which keeps every pane's page as it was.
+
+## T6 as built
+
+What the chat and terminal card decided where the sections above left room.
+
+**Files and DOM**
+
+- `features/chat.js` is the first UI's `app.js` moved onto `AM`, in one `mount`. `features/chat/dom.js` holds the markup and the icon sprite, lifted from the first `index.html` with its ids.
+- `#lhead` holds `#hicon`, `#htitle` (`#ttl`, then `#sub`), `#toggle` and `#more`, and carries the class `noconv` while no conversation is selected. `#lbody` holds `#pinbar` and three `.mode` sections, `#chat`, `#term` and `#empty`: the one with `on` shows.
+- `#overlays` has three residents for good: `#chat-sprite` (`display: none`), `#menu` and `#sheet` (both `hidden` until used). None is laid out at rest, which is what layout's `Esc` reads.
+- Ids taken, on top of those: `scroller`, `msgs`, `working`, `welapsed`, `newpill`, `dock`, `note`, `composer`, `recview`, `wave`, `atts`, `fphoto`, `fcam`, `ffile`, `input`, `attach`, `mic`, `chip`, `ring`, `ringval`, `send`, `rcancel`, `rtime`, `rstop`, `rsend`, `tip`, `xterm`, `tline`, `tinput`, `tmic`, `tins`, `tenter`, `keys`, `sheetttl`, `sheetbody`.
+- The chat draws its icons from the sprite, `<svg><use href="#i-<name>"/></svg>`, since it needs a dozen `AM.ui.icon` lacks (`pin`, `brain`, `kbd`, `paste`, `line`, `enter`, `insert`, `select`, `info`, `stop`, `down`, `camera`, `prompt`). Any feature may use them.
+
+**Styles**
+
+- Every class rule in `chat.css` sits under `#lhead`, `#lbody`, `#keys`, `#menu` or `#sheet`, so `.a`, `.u`, `.tl`, `.divider` and the rest reach nothing outside. The other way round does not hold: a class `shell.css` styles bare (`.crow`, `.none`, `.sec`, `.badge`) lands on any element that uses the name. The composer's rows are `.cmprow` for that reason.
+- `chat.css` sets `#app { height: var(--h, 100dvh) }`, and `chat.js` keeps `--h` at the visual viewport's height, which is what holds the composer above the phone's keyboard. `--dockh` on `:root` is the composer's height.
+- `body.show-thinking` is the chat's. `localStorage` keys `thinking`, `lang` and `moreKeys` are too.
+
+**Behaviour**
+
+- The header's title is the conversation's `title` from the state. When that is only "Claude Code" or "Codex" and the transcript has a title of its own, the transcript's shows. `#sub` reads `child of <parent's title>` and is empty, taking no room, for anything else. `document.title` is `<title> · aimeros`.
+- On the phone the header keeps `#toggle` and `#more`, where the mockup hides them: terminal mode has to be reachable there.
+- Everything follows `select`. Nothing else needs calling: `AM.select({conv, mode})` after a state that holds the terminal is enough to open it.
+- **`watch` belongs to the chat.** It sends `{type: "watch", t}` in chat mode and `t: null` in terminal mode or with nothing selected. `AM.send` remembers one `watch`, so a second feature sending its own would take the chat's place.
+- **One terminal at a time.** Terminal mode opens `/pty?t=&cols=&rows=` for the selected conversation and closes it on leaving the mode or the conversation. It refits through a `ResizeObserver` on `#xterm`, 60 ms after the last change, and skips a box with no size (the phone showing panes, a hidden half), keeping the size it had.
+- **Terminal colours** are `termTheme(payload)` with `background` and `cursorAccent` replaced by `bg2`: the terminal sits on the darker of the two, as `#term` does and as the first UI's did. xterm draws rows as DOM, so a test reads the screen from `#xterm .xterm-rows` and the background from `#xterm .xterm-scrollable-element`.
+- Markdown goes through a `marked.Marked` and a `DOMPurify(window)` of the chat's own. The globals are untouched, so a pane's markdown does not get the chat's code blocks or its link hook.
+- Drafts and unsent attachments are kept per terminal address, in memory. A reload drops them.
+- A message sent to a shell reads "Sent to the terminal" once the server took it, since no transcript will settle it. An agent's bubble still settles when the transcript shows the message.
+- `Esc` closes `#menu` and `#sheet`, from a listener on `window`.
+
+**Not done here**
+
+- The mic was not exercised: it needs a person and a microphone.
+- The model sheet preselects "Medium" for a session whose transcript names no effort, while the chip reads the effort from the settings ("High"). `GET /api/models` returns `current.effort: null` there. The first UI did the same, and the fix is in `server.js`.
