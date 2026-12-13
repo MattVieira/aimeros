@@ -16,31 +16,45 @@ async function main() {
   if (cmd.local === 'install') {
     const to = path.join(cmd.dir, 'aimeros', 'SKILL.md');
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, 'skill', 'SKILL.md'), to);
+    fs.cpSync(path.join(ROOT, 'skill'), path.dirname(to), { recursive: true });
     return console.log(to);
   }
 
   const base = (process.env.AIMEROS_URL || 'http://127.0.0.1:7330').replace(/\/+$/, '');
-  let res;
-  let text;
-  try {
-    res = await fetch(base + cmd.path, cmd.method === 'POST'
-      ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cmd.body) }
-      : undefined);
-    text = await res.text();
-  } catch (e) {
-    die(1, `aimeros: cannot reach ${base}: ${(e.cause && (e.cause.code || e.cause.message)) || e.message}`);
-  }
-  let reply = null;
-  try { reply = JSON.parse(text); } catch {}
-  if (!res.ok) {
-    const error = reply && typeof reply.error === 'string' ? reply.error : null;
-    // A route's own 404 names what is missing. The server's plain one means it has no such route: it predates panes.
-    if (res.status === 404 && cmd.verb !== 'say' && (!error || error === 'not found')) die(1, `aimeros: this server does not know panes yet (${base})`);
+  async function call(route, method, body, type = 'application/json') {
+    let res;
+    try {
+      res = await fetch(base + route, { method, headers: { 'content-type': type }, body });
+    } catch (e) {
+      die(1, `aimeros: cannot reach ${base}: ${e.cause?.code || e.message}`);
+    }
+    if (res.ok) return res;
+    const text = await res.text();
+    let error;
+    try { error = JSON.parse(text)?.error; } catch {}
+    if (res.status === 404 && /^(pane|space)\./.test(cmd.verb) && (!error || error === 'not found')) die(1, `aimeros: this server does not know panes yet (${base})`);
     die(1, `aimeros: ${error || text.trim() || res.status}`);
   }
+  if (cmd.verb === 'voice.test') {
+    const audio = await call('/api/tts/speech' + cmd.query, 'POST', JSON.stringify({ text: cmd.text }));
+    const result = await call('/api/stt/transcribe' + cmd.query, 'POST', await audio.arrayBuffer(), audio.headers.get('content-type') || 'audio/wav');
+    const { text } = await result.json();
+    console.log(JSON.stringify({ spoken: cmd.text, transcribed: text }));
+    if (!text) process.exitCode = 1;
+    return;
+  }
+  const res = await call(cmd.path, cmd.method, JSON.stringify(cmd.body));
+  const text = await res.text();
+  let reply;
+  try { reply = JSON.parse(text); } catch { die(1, `aimeros: ${base} did not answer in JSON`); }
+  if (cmd.key) {
+    for (const part of cmd.key.split('.')) {
+      if (!reply || !Object.hasOwn(reply, part)) die(1, 'aimeros: unknown setting ' + cmd.key);
+      reply = reply[part];
+    }
+    return console.log(!cmd.json && typeof reply === 'string' ? reply : JSON.stringify(reply));
+  }
   if (cmd.json) return console.log(text.trim());
-  if (reply == null) die(1, `aimeros: ${base} did not answer in JSON`);
   const { out, note } = format(cmd.verb, reply, cmd);
   if (out.length) console.log(out.join('\n'));
   else if (note) console.error(note);

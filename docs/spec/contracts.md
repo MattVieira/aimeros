@@ -511,3 +511,11 @@ What the chat and terminal card decided where the sections above left room.
 - `server.js` registers the JavaScript and CSS under `public/next/` at `/assets/` on startup. Restart after adding files. The browser harness opens `/` by default.
 - A saved `#/t/<address>` link, optionally ending in `/chat` or `/term`, uses the current conversation tree and replaces that history entry with the usual `#/s/…` hash. The same lookup handles children and loose terminals.
 - The agent browser test sends commands through a scratch bash tab with hc. It names the tab before checking the toast because a shell's fallback title changes as bash starts.
+
+## Voice server as built
+
+- GET /api/settings returns `{voice:{stt:{url,language},tts:{url,voice,params}}}`. PATCH /api/settings accepts `{voice:<partial>}` and returns the full global settings. The server sends `{type:"settings",settings}` on /live at connect and after global writes. Empty URLs disable that service. A fresh state imports AIMEROS_WHISPER once, including a full transcription path.
+- PATCH /api/space/voice takes `{space,voice:<partial or null>}`, merges nested fields, and returns `{space,voice}`. The state feed carries the partial override in `spaces[].voice`. Null clears the override. A null language or voice ID selects automatic detection or the engine default.
+- GET /api/settings and all voice endpoints accept `?space=<id or name>` or `?terminal=<address>` for effective settings. Omit both for global. The CLI defaults to the caller's space when available, with `--global` to bypass it.
+- GET /api/voice/status probes both services and returns `{stt:{url,ok,error?,latencyMs},tts:{url,ok,error?,latencyMs,voices}}`. GET /api/tts/voices returns `{voices:[...]}` with engine metadata intact.
+- POST /api/stt/transcribe takes raw audio up to 20 MiB and returns `{text}`. POST /api/tts/speech takes `{text,voice?}` and streams the upstream audio with its content type. Disabled services return 503, upstream failures 502, with `{error}`.

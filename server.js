@@ -11,7 +11,6 @@ const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./
 
 const PORT = +process.env.AIMEROS_PORT || 7330;
 const HOST = process.env.AIMEROS_HOST || '127.0.0.1';
-const WHISPER = process.env.AIMEROS_WHISPER || 'http://127.0.0.1:8878/v1/audio/transcriptions';
 // `hc put` lands files in <core state>/files/<terminal>/; images in the chat are served only from here.
 const HC_STATE = process.env.AIMEROS_HC_STATE || path.join(os.homedir(), '.local/state/herdr-core');
 const HC_FILES = path.join(HC_STATE, 'default/files');
@@ -248,19 +247,6 @@ const server = http.createServer(async (req, res) => {
       broadcast({ type: 'say', say: s });
       return json(res, 200, s);
     }
-    if (url.pathname === '/api/transcribe' && req.method === 'POST') {
-      const audio = await body(req);
-      const type = (req.headers['content-type'] || 'audio/webm').split(';')[0];
-      const ext = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mpeg': 'mp3' }[type] || 'webm';
-      const fd = new FormData();
-      fd.append('file', new Blob([audio], { type }), `voice.${ext}`);
-      const lang = url.searchParams.get('lang');
-      if (lang) fd.append('language', lang);
-      else { fd.append('languages[]', 'pt'); fd.append('languages[]', 'en'); }
-      const r = await fetch(WHISPER, { method: 'POST', body: fd });
-      const out = await r.json();
-      return json(res, r.ok ? 200 : 502, r.ok ? { text: (out.text || '').trim(), language: out.language } : out);
-    }
     if (await routes.handle(req, res, url)) return;
     json(res, 404, { error: 'not found' });
   } catch (e) {
@@ -279,6 +265,7 @@ function liveSocket(ws) {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'terminals', terminals: terminals.map(view) }));
   ws.send(JSON.stringify({ type: 'state', state: model.state() }));
+  ws.send(JSON.stringify({ type: 'settings', settings: store.state.settings }));
   ws.on('message', (m) => {
     try {
       const msg = JSON.parse(m);
