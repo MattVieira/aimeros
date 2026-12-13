@@ -371,3 +371,42 @@ What the CLI card decided where the sections above left room.
 7. **Flags.** They may sit anywhere, `--flag=value` works, `--` ends them, and one the grammar does not have is exit 2. `pane switch`, `pane close` and `space aim set` join their remaining words with a space, so an unquoted title works. `say` is parsed as before: only `--to` is a flag and every other word is text, dashes included. It falls back to `$HC_TERMINAL` as the terminal, and so do the space-scoped verbs.
 8. **`aimeros` with no arguments, `--help`, `-h` and `help`** print the usage on stdout, exit 0. A server that is down is exit 1 with `aimeros: cannot reach <url>: ECONNREFUSED`.
 9. **`skill install`** resolves `--dir` against the cwd, defaults to `$HOME/.claude/skills`, creates the folders, overwrites an older copy and prints the path it wrote. This card installed it nowhere on this machine.
+
+## T2 as built
+
+What the shell decided, and what the captain changed while it was being built. Later cards build on these.
+
+**The captain's rule change (MNC-358).** It overrides build rules 2 and 6, "The preview service", and README §6.
+
+- There is no preview. `aimeros.service` on `127.0.0.1:7330` (tailnet `:10000`) is where everything is built and proved. A card may `systemctl --user restart aimeros.service` after a commit that needs it, then checks `/` answers 200. A restart that breaks it is fixed or reverted at once.
+- `/` serves `public/next/index.html`. `/next/` still does too, and asset URLs stay absolute under `/next/`.
+- The first UI is gone: `public/index.html`, `public/app.js` and `public/app.css` were deleted, with no `/old/` or `/classic`. A card told to copy from them (T6) reads them from git: `git show 2d53fd2:public/app.js`, and the same for `index.html` and `app.css`. `public/manifest.json`, `public/logo/` and every route in `server.js` are still there.
+
+**Page**
+
+- Beyond the slots: `#lrow` is the left header row (`#hamb`, `#lhead`, `#mseg`, `#lhead-tools`), `#rstrip` the right strip row (`#panestrip`, `#rtools`), `#sidetools` an empty span in the sidebar head for a `+`. A slot with nothing in it takes no room (`:empty`), so fill yours with elements, not whitespace.
+- `/xterm.css` is linked. `marked`, `DOMPurify`, `Terminal` and `FitAddon` are globals by the time `mount` runs.
+- Phone: `body[data-m]` is `"chat"` or `"panes"`. `#left` and `#right` are `display: contents` there, and the column runs `#lrow`, the chip row (`#tabstrip` in chat, `#rstrip` in panes), `#aim`, then `#lbody` or `#addr` and `#view`. `shell.css` does the hiding. `#mseg-count` is the pane count on the switch, the element T10 pulses. `#lhead-tools` and `#rtools` are hidden.
+- `shell.css` holds the shared pieces: tokens, `.ib`, `.grow`, `.aicon` (`claude`, `codex`, `shell`), `.sd`, `.stl`, `.badge`, `.pulse`, `.sec`, `.msheet`, `.toast`, `.editing`, `.lift`, `.drag`. Its keyframes are prefixed `am-`. The tokens `--scrim` and `--shadow` stand in for the mockup's `rgba(0,0,0,…)`.
+
+**AM**
+
+- `window.AM` is set, for tests and the console.
+- The hash is `#/s/<space>/<conv>/<mode>`, with `-` for no space: a terminal in "Other terminals" selects as `{space: null, conv}`.
+- `AM.select({conv})` finds the space itself. Without `mode` it opens a shell in `"term"` and an agent in `"chat"`, and keeps the mode when the conversation is the one already selected. A conversation the state does not hold falls back to the space's last or first, so select a new terminal after the state that carries it.
+- `select` is emitted only when the selection changed, and also when a state took the selected conversation away. `theme` is emitted when the effective key changes, and once more right after every `mount`. `AM.ui.theme()` returns the same payload at any time.
+- `AM.send` remembers the last `{type: "watch"}` and says it again after a reconnect. `conn` is an extra event, `true` or `false`.
+- `AM.ui.sheet(el, {clear})` appends `el` to `#overlays` over a scrim and shows it. `closeOverlays()` and `Esc` take back only what `sheet` put up: an element with class `dyn` is removed, any other gets `hidden`. `AM.ui.icon` has the mockup's set plus `image`, `hide`, `max`, `restore`. `AM.ui.logo()` is the mark.
+- `AM.api` rejects with an `Error` carrying `.status` and `.body`, after the toast.
+
+**Gestures**
+
+- Rename: `data-rename="<kind>:<id>"` on the name (`aim` has no id), and `data-rn` on a row to make a double-click anywhere on it rename its one name. A kind nobody registered does nothing. `set(id, value)` is called only when the trimmed value changed, the empty string included, so a kind that cannot be empty rejects it. The new text stays on screen while the promise is out. Resolved: the toast "Saved <to>". Rejected: the engine emits `state` again and the old value is redrawn.
+- Reorder: `data-reorder="<list>"` on the container, `data-rid` on its children, `data-nodrag` on anything inside that must not start a drag. `commit(ids)` gets the new order, with the same resolve and reject handling.
+- **A feature that redraws its slot from the state checks `AM.ui.busy(slot)` first** and returns when it is true: a name is being typed or an item dragged in there, and a redraw would take the field away. The engine emits `state` when the gesture ends.
+- `AM.ui.rename.start(el)` starts an edit from code ("Add an aim").
+- The sidebar marks up: `.spblk[data-rid=<space>]` in `#tree[data-reorder="spaces"]`, `.sprow[data-space]` with `.at[data-rename="space:<id>"]`, `.crow[data-conv][data-depth]` with `.ct[data-rename="conv:<address>"]`.
+
+**Tests**
+
+- `open()` also returns `browser`, `context`, `errors` (page errors and `console.error` lines) and `newPage({viewport, hasTouch, path})` for a second window on the same server. `PHONE` is exported. A viewport under 900 px gets `hasTouch` and `isMobile` unless told otherwise.

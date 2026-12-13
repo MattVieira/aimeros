@@ -119,9 +119,9 @@ setInterval(() => {
 // The whole icon set (favicon, apple-touch-icon, manifest icons, header mark) follows this: full-draw (the identity), 1 bullseye, 2 drawn bow, 3 archer A.
 const LOGO = 'full-draw';
 const STATIC = {
-  '/': ['public/index.html', 'text/html'],
-  '/app.js': ['public/app.js', 'text/javascript'],
-  '/app.css': ['public/app.css', 'text/css'],
+  // The UI is public/next/ (its own files are served by lib/routes/next.js at /next/*). The first UI,
+  // public/{index.html,app.js,app.css}, was removed in MNC-358 and lives in git history.
+  '/': ['public/next/index.html', 'text/html'],
   '/manifest.json': ['public/manifest.json', 'application/json'],
   '/xterm.js': ['node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript'],
   '/xterm.css': ['node_modules/@xterm/xterm/css/xterm.css', 'text/css'],

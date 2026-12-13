@@ -70,7 +70,7 @@ test('/next serves public/next and nothing outside it', async () => {
   for (const p of ['/next', '/next/', '/next/index.html']) {
     const r = await raw(p);
     assert.equal(r.status, 200, p);
-    assert.match(r.body, /aimeros next/);
+    assert.match(r.body, /\/next\/main\.js/);
     assert.equal(r.headers['cache-control'], 'no-cache');
     assert.match(r.headers['content-type'], /^text\/html/);
   }
@@ -81,10 +81,11 @@ test('/next serves public/next and nothing outside it', async () => {
   }
 });
 
-test('today\'s routes are where they were', async () => {
+test('/ is the new UI, and the first UI\'s routes are where they were', async () => {
   const page = await raw('/');
   assert.equal(page.status, 200);
-  assert.match(page.body, /app\.js/);
+  assert.match(page.body, /\/next\/main\.js/);
+  assert.equal((await raw('/app.js')).status, 404);
   const terms = await t.get('/api/terminals');
   assert.deepEqual(terms.map((x) => x.address).sort(), t.spaces.flatMap((sp) => sp.tabs.map((tab) => tab.terminal)).sort());
   assert.equal((await raw('/api/nope')).status, 404);
