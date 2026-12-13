@@ -1,6 +1,9 @@
 // The sidebar: every space in its own theme, the current one open on its conversation tree, the terminals
 // that belong to no space, and Settings in the foot. On the phone it is the drawer.
-// Rows carry data-rid / data-rename so the gesture engine can rename and reorder them once a kind is registered.
+// Spaces rename and reorder, a conversation renames, and `+` in the head makes a space: all saved to herdr
+// through the T3 routes. Rows carry data-rid / data-rename for the gesture engine.
+import { popover } from '/next/features/tabs.js';
+
 export function mount(AM) {
   const { esc, icon, glyph, label, themeVars, themeOf } = AM.ui;
   const $ = (s) => document.querySelector(s);
@@ -18,9 +21,11 @@ export function mount(AM) {
     + (c.status === 'working' ? '<span class="pulse"><i></i><i></i><i></i></span>' : c.status === 'blocked' ? '<span class="stl blocked">blocked</span>' : c.status === 'error' ? '<span class="stl error">error</span>' : '');
   const convRow = (c) => `<div class="crow ${c.depth ? '' : 'root'} ${c.address === AM.sel.conv ? 'sel' : ''}" role="button" tabindex="0" data-conv="${esc(c.address)}" data-depth="${c.depth}" data-rn style="--d:${c.depth}">${agentIcon(c)}<span class="ct" data-rename="conv:${esc(c.address)}">${esc(c.title)}</span><span class="cr">${right(c)}</span></div>`;
 
+  let saving = 0;   // requests out: the sidebar keeps what the gesture left on screen until they settle
+  let after = null; // a space to select once a state carries it
   function render() {
     const st = AM.state;
-    if (!st || AM.ui.busy(side)) return;
+    if (!st || saving || AM.ui.busy(side)) return;
     const top = side.querySelector('.sidescroll').scrollTop;
     tree.dataset.reorder = 'spaces';
     tree.innerHTML = st.spaces.map((sp) => {
@@ -51,7 +56,63 @@ export function mount(AM) {
     if (sp) { AM.select({ space: sp.dataset.space }); return picked(); }
   });
 
-  AM.on('state', render);
+  // ----- rename and reorder -----
+  // Hold the redraws while a save is out, then draw whatever the state says now.
+  const save = (p) => { saving++; const end = () => { saving--; render(); }; p.then(end, end); return p; };
+  const convs = () => AM.state.spaces.flatMap((s) => s.convs).concat(AM.state.loose);
+  AM.ui.rename.register('space', {
+    get: (id) => (AM.state.spaces.find((s) => s.id === id) || {}).name || '', // the whole name, its emoji included
+    set: (id, name) => save(AM.api('/api/space/rename', { space: id, name })),
+    to: 'to herdr',
+  });
+  AM.ui.reorder.register('spaces', {
+    commit: (ids) => save(AM.api('/api/space/order', { ids })),
+    to: 'to herdr',
+  });
+  // A tab's own terminal is renamed as the tab, a child gets a label on its terminal: the server tells them apart.
+  AM.ui.rename.register('conv', {
+    get: (address) => (convs().find((c) => c.address === address) || {}).title || '',
+    set: (address, title) => save(AM.api('/api/conv/rename', { terminal: address, title })),
+    to: 'to herdr',
+  });
+
+  // ----- new space -----
+  const tools = $('#sidetools');
+  tools.innerHTML = `<button class="ib sm" id="space-add" aria-label="New space">${icon('plus')}</button>`;
+  function selectWhenThere() {
+    if (!after || !AM.state.spaces.some((s) => s.id === after)) return;
+    const id = after; after = null;
+    AM.select({ space: id });
+    picked();
+  }
+  $('#space-add').onclick = () => {
+    const f = document.createElement('form');
+    f.className = 'tform'; f.autocomplete = 'off';
+    f.innerHTML = `<div class="grab"></div><div class="mh">New space</div>
+      <label class="tfield"><span>Name</span><input name="name" placeholder="e.g. 📦 Export" maxlength="80" enterkeyhint="next"></label>
+      <label class="tfield"><span>Folder</span><input name="folder" placeholder="~/repos/…" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>
+      <div class="tacts"><button type="button" class="tbtn" data-no>Cancel</button><button class="tbtn primary">Create</button></div>`;
+    const name = f.querySelector('[name=name]'), folder = f.querySelector('[name=folder]');
+    folder.value = (AM.space() || {}).folder || '';
+    f.querySelector('[data-no]').onclick = AM.ui.closeOverlays;
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!name.value.trim()) return name.focus();
+      const go = f.querySelector('.primary');
+      go.disabled = true;
+      // A refusal (a folder that is not there) is toasted by AM.api, and the sheet stays for another try.
+      const made = await AM.api('/api/space/new', { name: name.value, folder: folder.value }).catch(() => null);
+      go.disabled = false;
+      if (!made) return;
+      AM.ui.closeOverlays();
+      after = made.id;
+      selectWhenThere();
+    };
+    popover(AM, f, $('#space-add'));
+    name.focus();
+  };
+
+  AM.on('state', () => { selectWhenThere(); render(); });
   AM.on('select', render);
   render();
 }

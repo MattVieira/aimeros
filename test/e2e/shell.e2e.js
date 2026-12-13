@@ -11,6 +11,8 @@ test.after(async () => { if (t) await t.stop(); });
 
 const bg = (p, sel) => p.evaluate((s) => getComputedStyle(document.querySelector(s)).getPropertyValue('--bg').trim(), sel);
 const row = (i) => `.sprow[data-space="${t.spaces[i].id}"]`;
+// Opens a space unless it is open already: a second click on the same row is a double-click, and that renames it.
+const pick = async (i) => { if (!/\bcur\b/.test(await page.locator(row(i)).getAttribute('class'))) await page.click(row(i)); };
 const SLOTS = ['side', 'tree', 'loose', 'sidefoot', 'left', 'tabstrip', 'lhead', 'lhead-tools', 'aim', 'lbody', 'divider', 'right', 'panestrip', 'addr', 'view', 'rtools', 'overlays'];
 
 test('every slot from contracts.md is in the page, in layout A order', async () => {
@@ -43,7 +45,7 @@ test('clicking the second space selects it, changes the hash, shows its conversa
 });
 
 test('picking a conversation selects it; coming back to the space restores it', async () => {
-  await page.click(row(0));
+  await pick(0);
   const second = t.spaces[0].tabs[1].terminal;
   await page.click(`.crow[data-conv="${second}"]`);
   assert.equal(await page.evaluate(() => window.AM.sel.conv), second);
@@ -54,7 +56,7 @@ test('picking a conversation selects it; coming back to the space restores it', 
 });
 
 test('a space theme set through the API is on its row, and on :root once selected', async () => {
-  await page.click(row(0));
+  await pick(0);
   await t.api('/api/space/theme', { space: t.spaces[1].id, theme: 'dracula' });
   await page.waitForFunction((sel) => getComputedStyle(document.querySelector(sel)).getPropertyValue('--bg').trim() === '#282a36', row(1));
   assert.equal(await bg(page, row(0)), '#111216');
@@ -69,7 +71,7 @@ test('a space theme set through the API is on its row, and on :root once selecte
 });
 
 test('a child terminal appears indented under its parent within 2 s', async () => {
-  await page.click(row(0));
+  await pick(0);
   const parent = t.spaces[0].tabs[0].terminal;
   const kid = await t.hc.call('terminal.run', { argv: ['bash'], cwd: t.folder, parent });
   try {
@@ -86,7 +88,7 @@ test('a child terminal appears indented under its parent within 2 s', async () =
 });
 
 test('the gesture engine: a registered rename saves through set, and a rejected one puts the old name back', async () => {
-  await page.click(row(0));
+  await pick(0);
   await page.evaluate(() => {
     window.saved = [];
     window.AM.ui.rename.register('space', {
