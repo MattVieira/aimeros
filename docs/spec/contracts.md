@@ -450,3 +450,21 @@ What the tab strip and the sidebar edits decided where the sections above left r
 7. **`popover(AM, el, anchor)`** is exported from `features/tabs.js`: `el` under `anchor` on the desk, a bottom sheet on the phone, put up with `AM.ui.sheet`, so `Esc` and the scrim close it. `tabs.css` has what goes inside: `.tpop`, `.tmenu`, `.tconfirm`, `.tform`, `.tfield`, `.tacts`, `.tbtn` (`.primary`, `.danger`).
 8. **New space** is `#space-add` in `#sidetools`. A refusal (a folder that is not a directory) is toasted and the sheet stays for another try.
 9. **Tests.** Two clicks on one space row, conversation row or handle within 400 ms are a double-click, and now that every kind is registered that starts a rename. `shell.e2e.js` got `pick(i)`, which opens a space only when it is not open already. The engine swallows clicks for 150 ms after a drag, so a test waits that long before its next click.
+
+## T8 as built
+
+What the panes card decided in the browser where the sections above left room.
+
+1. **Markup.** A handle is `.ptab[data-pane=<id>]` (the herdr strip's is `.htab`), inside `#panestrip .ptabs[data-reorder="panes"]`, with `.on` on the active one, `.tt[data-rename="pane:<id>"]` for the title and `[data-close]`. The `+` is `#panestrip [data-add]`. A pane's node is `#view .pane[data-pane=<id>]`, with `.on` when shown and one shape class: `md`, `html`, `image`, `text`, `frame` (a URL in an iframe) or `card` (the fallback). `#view .pempty` is the "nothing here" note. The picker is `#adder`, put up with `AM.ui.sheet`.
+2. **`AM.emit('panes.add')` opens the picker,** for a feature that wants to offer it from its own slot. It does nothing when no space is selected.
+3. **A click is drawn before the server answers.** Switch and close keep a local copy of the space's panes that holds for the current `rev` only: the next state drops it, and so does a refusal. Nothing else is kept: `AM.state` is never edited.
+4. **A handle keeps its width and the strip scrolls.** Squeezed handles lost their titles first. The active one is scrolled into view when it changes.
+5. **The toast is for the selected space only.** An agent's `pane.open` in another space is not announced. An open of a pane that was already there says "switched to", and says nothing when it was also `background`. The name is the conversation's title from the state, or the address when the state has no such terminal.
+6. **A URL pane starts as an iframe while `frameable` is null** and becomes the card when the check says false, so a site that refuses shows the browser's own refusal for a moment first. The card shows the server's `reason` under the line "<host> blocks embedding".
+7. **Favicons come from the site itself** (`<origin>/favicon.ico`), not from a favicon service, so no third party learns which pages are open. One that fails becomes the globe in the strip and the host's first letter on the card, and is not asked for again in that window.
+8. **"Open in browser"** is the URL for a URL pane, `/pane/<id>/f/<file name>` for an html pane (so the files beside it resolve in the new tab), and `/pane/<id>/raw` for the rest.
+9. **Markdown** is rendered by the pane's own `marked.Marked` and `DOMPurify(window)` instances, so whatever the chat sets on the globals does not reach a pane. Relative links and pictures in the file are rewritten to `/pane/<id>/f/<relpath>`, and every link opens in a new tab.
+10. **`--page` is white,** set on `#view`: the canvas behind an iframe whose page sets no background. It is the one colour in `panes.css` that is not a theme token, on purpose.
+11. **The picker's URL field** adds `https://` when there is no scheme and sends `new URL(…).href`, so `github.com` and `https://github.com/` are the same pane. It calls `AM.phone('panes')` only on the phone and only after the open succeeded.
+12. **Tests.** A refused frame and a pane page's refused request are logged by the browser as console errors. `panes.e2e.js` filters those out of `t.errors` and asserts the rest is empty.
+13. **Under T10's cover.** No pane node sets a `z-index`, so `#view::after` covers them all during a divider drag. A hidden right half is `display: none`, which keeps every pane's page as it was.
