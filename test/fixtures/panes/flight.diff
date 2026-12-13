@@ -1,0 +1,5 @@
+--- a/flight.js
++++ b/flight.js
+@@ -1 +1 @@
+-const duration = 32;
++const duration = 40;

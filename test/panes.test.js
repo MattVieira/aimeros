@@ -269,3 +269,29 @@ test('the panes survive a server restart on the same state dir', async () => {
     await gone;
   }
 });
+
+test('raw and sibling media advertise length, serve single ranges and reject unsatisfiable offsets', async () => {
+  fs.writeFileSync(file('sample.m4a'), '0123456789');
+  const { id } = await t.api('/api/pane/open', { space: A.id, target: file('sample.m4a') });
+  for (const suffix of ['raw', 'f/sample.m4a']) {
+    for (const [range, status, contentRange, body] of [
+      [null, 200, null, '0123456789'], ['bytes=0-1', 206, 'bytes 0-1/10', '01'],
+      ['bytes=7-', 206, 'bytes 7-9/10', '789'], ['bytes=-2', 206, 'bytes 8-9/10', '89'],
+      ['bytes=9-50', 206, 'bytes 9-9/10', '9'], ['bytes=10-', 416, 'bytes */10', ''],
+      ['bytes=4-2', 416, 'bytes */10', ''],
+    ]) {
+      const r = await fetch(t.url + '/pane/' + id + '/' + suffix, { headers: range ? { range } : {} });
+      assert.equal(r.status, status);
+      assert.equal(r.headers.get('content-type'), 'audio/mp4');
+      assert.equal(r.headers.get('accept-ranges'), 'bytes');
+      assert.equal(r.headers.get('content-length'), String(body.length));
+      assert.equal(r.headers.get('content-range'), contentRange);
+      assert.match(r.headers.get('content-security-policy'), /^sandbox /);
+      assert.equal(await r.text(), body);
+    }
+  }
+  fs.unlinkSync(file('sample.m4a'));
+  fs.symlinkSync(file('notes.txt'), file('docs/outside.wav'));
+  const link = await t.api('/api/pane/open', { space: A.id, target: file('docs/outside.wav') });
+  assert.equal((await raw('/pane/' + link.id + '/raw')).status, 403);
+});

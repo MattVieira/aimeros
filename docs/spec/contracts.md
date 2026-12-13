@@ -525,3 +525,11 @@ What the chat and terminal card decided where the sections above left room.
 - Settings → Voice uses the theme scope switch. Global edits PATCH /api/settings. Space edits PATCH /api/space/voice with only changed leaves. Same as global sends voice: null. Status and voice lists use the selected scope. Test rechecks both services and plays a sample with the selected voice. Auto-read is a device preference in localStorage.autoRead.
 - Chat and the terminal input line use the selected conversation's space on /api/stt/transcribe. The sheet in #dock measures against #chat. The textarea keeps the draft while .dict-mirror shows provisional words. Stop commits the final WAV transcription at the caret. Switching conversations cancels the take. Use ?micdebug=1 or type micdebug and tap the mic to see transitions.
 - Speak and auto-read send sentence chunks to /api/tts/speech?space=<id> so the server resolves the effective voice and parameters. Auto-read listens for new assistant items and say events in the open chat. Snapshots, edits and pin changes are silent. Three messages can wait behind the current one. Pressing the active speaker or leaving the chat stops playback and clears the queue.
+
+## Panes parity as built
+
+File panes add `pdf`, `video`, `audio`, `table`, `code`, `diff`, `drawing` and `binary`. State and list replies classify old text panes by path. The picker uses `GET /api/files?space=…&viewers=1` for supported extensions. Without the flag the Markdown and HTML list is unchanged.
+
+Both `/pane/:id/raw` and `/pane/:id/f/*` resolve inside the file's real parent folder, retain sandbox CSP and nosniff, and stream with Content-Length and Accept-Ranges. Single byte ranges include open ends and suffixes. Satisfiable ranges return 206 with Content-Range, unsatisfiable ones return 416 with `bytes */size`. Multipart ranges fall back to 200.
+
+Mounted panes keep scroll, PDF page, zoom and media position across switches. Hidden players pause. Closing releases the viewer. PDF.js paints one page at a time. Excalidraw previews are read-only. Text previews stop at 5 MiB, highlighting at 200,000 characters and table previews at 2,000 data rows or 30,000 cells. Oversize and binary files have a download link. See [the comparison](panes-parity.md).

@@ -1,3 +1,5 @@
+import { showFile, dispose } from './viewers/files.js';
+
 // Panes: the right half. A strip with one handle per pane of the space, an address line, and the active pane.
 // Everything is drawn from AM.state. The one thing kept here is the DOM node of each pane: it is made the first
 // time the pane is active and stays, hidden, until the pane leaves the state, so a page keeps its scroll and
@@ -7,10 +9,6 @@ export function mount(AM) {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const strip = $('#panestrip'), addr = $('#addr'), view = $('#view');
-  // Own instances: the chat configures the global marked and DOMPurify for its own markup.
-  const md = new window.marked.Marked({ gfm: true });
-  const purify = window.DOMPurify(window);
-
   // ---------- what to show ----------
   // `local` is what a click just asked for. It is drawn at once and dropped when the next state arrives.
   let local = null;
@@ -93,52 +91,15 @@ export function mount(AM) {
       <div class="acts"><a class="primary" href="${esc(p.url)}" target="_blank" rel="noopener">Open in browser${icon('ext')}</a><button data-copyurl="${esc(p.url)}">${icon('copy')}Copy link</button></div></div>`;
   }
 
-  // Links and pictures in a markdown file are relative to the file, not to aimeros.
-  function rebase(root, p) {
-    const rel = (v) => v && !/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(v);
-    for (const a of $$('a[href]', root)) {
-      const h = a.getAttribute('href');
-      if (h.startsWith('#')) continue;
-      if (rel(h)) a.setAttribute('href', `/pane/${p.id}/f/${h.replace(/^\.\//, '')}`);
-      a.target = '_blank'; a.rel = 'noopener';
-    }
-    for (const im of $$('img[src]', root)) { const s = im.getAttribute('src'); if (rel(s)) im.setAttribute('src', `/pane/${p.id}/f/${s.replace(/^\.\//, '')}`); }
-  }
-
-  // Reads the file again and draws it where the reader was.
-  async function load(n, p) {
-    const seq = n.seq = (n.seq || 0) + 1;
-    let text = null, err = '';
-    try {
-      const r = await fetch(`/pane/${p.id}/raw`, { cache: 'no-store' });
-      if (r.ok) text = await r.text(); else err = r.status === 404 ? 'The file is gone from disk.' : `Could not read the file (${r.status}).`;
-    } catch { err = 'Could not reach aimeros.'; }
-    if (n.seq !== seq || nodes.get(p.id) !== n) return;
-    const top = n.scrollTop, left = n.scrollLeft;
-    const box = n.firstElementChild;
-    if (text == null) { if (!box.childNodes.length) box.innerHTML = `<p class="pnote">${esc(err)}</p>`; return; }
-    if (p.kind === 'md') {
-      // Built off the page first, so a picture is fetched from its rebased address only.
-      const t = document.createElement('template');
-      t.innerHTML = purify.sanitize(md.parse(text));
-      rebase(t.content, p);
-      box.replaceChildren(t.content);
-    } else box.textContent = text;
-    n.scrollTop = top; n.scrollLeft = left;
-    n.dataset.loaded = String(seq);
-  }
-
   function fill(n, p) {
     const shape = shapeOf(p);
     n.dataset.shape = shape;
     n.className = `pane ${shape}${n.classList.contains('on') ? ' on' : ''}`;
     const title = esc(p.title);
-    if (shape === 'md') { n.innerHTML = '<div class="doc"></div>'; load(n, p); }
-    else if (shape === 'text') { n.innerHTML = '<pre class="txt"></pre>'; load(n, p); }
-    else if (shape === 'image') n.innerHTML = `<img src="/pane/${esc(p.id)}/raw" alt="${title}">`;
-    else if (shape === 'html') n.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups" src="${esc(fileUrl(p))}" title="${title}"></iframe>`;
+    if (shape === 'html') n.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups" src="${esc(fileUrl(p))}" title="${title}"></iframe>`;
     else if (shape === 'frame') n.innerHTML = `<iframe src="${esc(p.url)}" title="${title}" referrerpolicy="no-referrer"></iframe>`;
-    else n.innerHTML = card(p);
+    else if (shape === 'card') n.innerHTML = card(p);
+    else showFile(n, p);
   }
   function make(p) {
     const n = document.createElement('div');
@@ -152,16 +113,10 @@ export function mount(AM) {
     const n = nodes.get(id), p = AM.state && findPane(id);
     if (!n || !p) return;
     const shape = n.dataset.shape;
-    if (shape === 'md' || shape === 'text') return load(n, p);
-    if (shape === 'image') {
-      const img = $('img', n), top = n.scrollTop, left = n.scrollLeft;
-      img.onload = () => { n.scrollTop = top; n.scrollLeft = left; };
-      img.src = `/pane/${p.id}/raw?${Date.now()}`;
-    } else if (shape === 'html' || shape === 'frame') {
-      // Setting the address again is the one reload a page in another origin allows.
+    if (shape === 'html' || shape === 'frame') {
       const f = $('iframe', n);
       f.src = f.getAttribute('src');
-    }
+    } else if (shape !== 'card') showFile(n, p);
   }
 
   const empty = document.createElement('div');
@@ -181,7 +136,7 @@ export function mount(AM) {
   function drawView(c) {
     const all = new Set();
     for (const s of AM.state.spaces) for (const p of s.panes) all.add(p.id);
-    for (const [id, n] of nodes) if (!all.has(id)) { n.remove(); nodes.delete(id); }
+    for (const [id, n] of nodes) if (!all.has(id)) { dispose(n); n.remove(); nodes.delete(id); }
     const here = new Set(c ? c.panes.map((p) => p.id) : []);
     for (const [id, n] of nodes) if (!here.has(id)) n.classList.remove('on');
     (c ? c.panes : []).forEach((p, i) => {
@@ -192,6 +147,9 @@ export function mount(AM) {
       n.style.order = i + 1;
       n.classList.toggle('on', p.id === c.active);
     });
+    for (const media of $$('video, audio', view)) {
+      if (!media.paused && !media.closest('.pane.on')) media.pause();
+    }
     drawEmpty(c);
   }
 
@@ -199,7 +157,7 @@ export function mount(AM) {
   let addrHtml = null;
   function drawAddr(c) {
     const p = c && c.panes.find((x) => x.id === c.active);
-    const html = p ? `<div class="src">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span>${source(p, c.sp).html}</span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
+    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span>${source(p, c.sp).html}</span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
     if (html !== addrHtml) addr.innerHTML = addrHtml = html;
   }
 
@@ -268,7 +226,7 @@ export function mount(AM) {
     async function list() {
       const n = ++seq;
       let out;
-      try { out = await AM.get(`/api/files?space=${encodeURIComponent(sp.id)}&q=${encodeURIComponent(q.value.trim())}`); } catch { out = { folder: null, files: [], failed: true }; }
+      try { out = await AM.get(`/api/files?viewers=1&space=${encodeURIComponent(sp.id)}&q=${encodeURIComponent(q.value.trim())}`); } catch { out = { folder: null, files: [], failed: true }; }
       if (n !== seq || !d.isConnected) return;
       folder = out.folder;
       const now = AM.state.spaces.find((s) => s.id === sp.id);
@@ -280,7 +238,7 @@ export function mount(AM) {
         const html = /\.html?$/i.test(leaf), isOpen = open.has(`${root}/${f}`);
         const head = dir === last ? '' : `<div class="dir">${icon('folder')}${esc(base(root))}/${esc(dir)}</div>`;
         last = dir;
-        return `${head}<button class="file ${html ? 'html' : ''} ${isOpen ? 'open' : ''}" data-rel="${esc(f)}">${icon(html ? 'code' : 'file')}<span>${esc(leaf)}</span><small>${isOpen ? 'open' : html ? 'live html' : 'markdown'}</small></button>`;
+        return `${head}<button class="file ${html ? 'html' : ''} ${isOpen ? 'open' : ''}" data-rel="${esc(f)}">${icon(html ? 'code' : 'file')}<span>${esc(leaf)}</span><small>${isOpen ? 'open' : html ? 'live html' : esc(leaf.split('.').pop().toLowerCase())}</small></button>`;
       }).join('') || `<div class="dir">${out.failed ? 'Could not list the files.' : !folder ? 'This space has no folder.' : 'No files match.'}</div>`;
     }
     let timer = 0;

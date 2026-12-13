@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 240" width="540" height="240">
+<rect width="540" height="240" rx="12" fill="#142341"/>
+<g fill="#caf5ff" font-family="sans-serif"><text x="28" y="40" font-size="18">Altitude · 40 seconds</text><text x="28" y="218">Launch</text><text x="460" y="218">Land</text></g>
+<path d="M28 188H512 M28 130H512 M28 72H512" stroke="#284667"/>
+<path d="M28 188Q80 72 152 72H382Q445 72 512 188" fill="none" stroke="#74edd5" stroke-width="5"/>
+</svg>
