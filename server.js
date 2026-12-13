@@ -97,8 +97,8 @@ setInterval(() => {
 }, 700);
 
 // ---- http ----
-// The whole icon set (favicon, apple-touch-icon, manifest icons, header mark) follows this: 1 bullseye, 2 drawn bow, 3 archer A.
-const LOGO = '1';
+// The whole icon set (favicon, apple-touch-icon, manifest icons, header mark) follows this: full-draw (the identity), 1 bullseye, 2 drawn bow, 3 archer A.
+const LOGO = 'full-draw';
 const STATIC = {
   '/': ['public/index.html', 'text/html'],
   '/app.js': ['public/app.js', 'text/javascript'],
