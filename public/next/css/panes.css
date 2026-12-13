@@ -1,0 +1,130 @@
+/* Panes: the strip of handles, the address line, the view with one kept-alive node per pane, the fallback
+   card, and the picker. Lifted from design/split-view/shared/base.css (.tabbar, .tab, .addr, .view, .pane,
+   .bcard, #adder). A handle is .ptab here, so the herdr tab strip on the left can keep .tab. */
+
+/* ---------- the strip ---------- */
+/* A handle keeps its width and the strip scrolls: squeezed handles lose their titles first. */
+#panestrip { display: flex; align-items: flex-end; gap: 4px; }
+#panestrip .ptabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; overflow-x: auto; height: 100%; }
+#panestrip > .ib { margin-bottom: 4px; }
+.ptab { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 11px; border-radius: 10px 10px 0 0; color: var(--fg-3); font-size: 13px; white-space: nowrap; cursor: pointer; border: 1px solid transparent; border-bottom: 0; max-width: 240px; min-width: 0; flex: none; position: relative; top: 1px; }
+.ptab:hover { color: var(--fg-2); background: var(--surface); }
+.ptab.on { background: var(--bg); color: var(--fg); border-color: var(--line-2); }
+.ptab .ti { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.ptab .ti svg { width: 16px; height: 16px; }
+.ptab .ti img { width: 16px; height: 16px; border-radius: 4px; display: block; }
+.ptab .ti.html { color: var(--acc); }
+.ptab .ti.md, .ptab .ti.text, .ptab .ti.image { color: var(--fg-2); }
+.ptab .tt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ptab .tx { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: var(--fg-3); flex: none; opacity: 0; }
+.ptab .tx svg { width: 12px; height: 12px; stroke-width: 2.2; }
+.ptab:hover .tx, .ptab.on .tx { opacity: 1; }
+.ptab .tx:hover { background: var(--surface-3); color: var(--fg); }
+
+/* ---------- the address line ---------- */
+#addr { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+#addr .src { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--surface); font: 12.5px var(--mono); color: var(--fg-2); }
+#addr .src svg { width: 14px; height: 14px; color: var(--fg-3); }
+#addr .src span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#addr .src b { font-weight: 500; color: var(--fg-3); }
+#addr .live { font: 600 10.5px var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--ok); margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; overflow: visible; }
+#addr .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+/* ---------- the view ---------- */
+/* --page is the canvas a web page expects when it sets no background of its own. It is not a theme colour. */
+#view { --page: #fff; }
+#view .pane { position: absolute; inset: 0; display: none; overflow: auto; }
+#view .pane.on { display: block; }
+#view .pane.html, #view .pane.frame { overflow: hidden; }
+#view .pane iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--page); }
+#view .pane.image.on { display: grid; place-items: center; padding: 20px; }
+#view .pane.image img { max-width: 100%; height: auto; display: block; border-radius: 6px; }
+#view .pane.text .txt { margin: 0; padding: 16px 18px 40px; font: 12.5px/1.55 var(--mono); color: var(--fg); white-space: pre; tab-size: 4; min-width: max-content; }
+#view .pnote { color: var(--fg-3); font: 13.5px var(--sans); margin: 0; white-space: normal; }
+
+/* markdown, in the mockup's .doc style */
+#view .doc { max-width: 740px; margin: 0 auto; padding: 28px 28px 60px; font-size: 15.5px; line-height: 1.62; overflow-wrap: anywhere; color: var(--fg); }
+#view .doc > :first-child { margin-top: 0; }
+#view .doc > :last-child { margin-bottom: 0; }
+#view .doc p { margin: 0 0 .75em; }
+#view .doc h1, #view .doc h2, #view .doc h3, #view .doc h4 { line-height: 1.3; margin: 1.3em 0 .5em; letter-spacing: -.015em; font-weight: 650; color: var(--hi); }
+#view .doc h1 { font-size: 1.45em; }
+#view .doc h2 { font-size: 1.18em; }
+#view .doc h3, #view .doc h4 { font-size: 1.04em; }
+#view .doc strong { font-weight: 650; color: var(--hi); }
+#view .doc ul, #view .doc ol { margin: 0 0 .75em; padding-left: 1.35em; }
+#view .doc li { margin: .25em 0; }
+#view .doc li::marker { color: var(--fg-3); }
+#view .doc li > input[type="checkbox"] { accent-color: var(--acc); margin: 0 .5em 0 0; }
+#view .doc blockquote { margin: 0 0 .75em; padding: 2px 0 2px 14px; border-left: 3px solid var(--line-2); color: var(--fg-2); }
+#view .doc code { font: .86em/1.4 var(--mono); background: var(--surface-2); border: 1px solid var(--line); padding: .1em .4em; border-radius: 6px; }
+#view .doc pre { margin: 0 0 .85em; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); overflow-x: auto; font: 12.5px/1.55 var(--mono); }
+#view .doc pre code { font: inherit; background: none; border: 0; padding: 0; }
+#view .doc table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13.5px; margin: 0 0 .85em; }
+#view .doc th, #view .doc td { padding: 7px 12px; border: 1px solid var(--line-2); text-align: left; overflow-wrap: normal; }
+#view .doc th { font-weight: 600; color: var(--fg-2); background: var(--surface); white-space: nowrap; }
+#view .doc hr { border: 0; border-top: 1px solid var(--line-2); margin: 1.4em 0; }
+#view .doc img { max-width: 100%; height: auto; border-radius: 8px; }
+
+/* nothing to show */
+#view .pempty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: var(--fg-3); }
+#view .pempty h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--fg-2); letter-spacing: -.01em; }
+#view .pempty p { margin: 0; max-width: 340px; font-size: 13.5px; line-height: 1.5; }
+#view .pempty code { font: .9em var(--mono); color: var(--fg-2); }
+#view .pempty button { margin-top: 12px; height: 38px; padding: 0 16px 0 12px; border-radius: 11px; display: flex; align-items: center; gap: 8px; background: var(--acc); color: var(--acc-ink); font-weight: 600; font-size: 13.5px; }
+#view .pempty button svg { width: 16px; height: 16px; }
+#view .pempty button:hover { filter: brightness(1.1); }
+
+/* a site that refuses framing */
+#view .pane.card { place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 40%, var(--surface) 0, var(--bg) 60%); }
+#view .pane.card.on { display: grid; }
+.bcard { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--line-2); border-radius: 20px; padding: 26px 26px 22px; text-align: center; box-shadow: 0 24px 60px var(--shadow); }
+.bcard .fav { width: 56px; height: 56px; border-radius: 14px; background: var(--surface-3); display: grid; place-items: center; margin: 0 auto 16px; font-weight: 700; font-size: 22px; color: var(--fg-2); overflow: hidden; }
+.bcard .fav img { width: 32px; height: 32px; display: block; }
+.bcard h3 { margin: 0 0 4px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; line-height: 1.3; overflow-wrap: anywhere; }
+.bcard .burl { font: 12.5px var(--mono); color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .why { display: inline-flex; align-items: center; gap: 7px; margin: 16px 0 0; padding: 5px 11px 5px 9px; border-radius: 99px; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); font-size: 12.5px; max-width: 100%; }
+.bcard .why svg { width: 14px; height: 14px; }
+.bcard .reason { font: 11.5px var(--mono); color: var(--fg-3); margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcard .acts { display: flex; gap: 8px; margin-top: 18px; }
+.bcard .acts > * { flex: 1; height: 42px; border-radius: 12px; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--fg); }
+.bcard .acts svg { width: 16px; height: 16px; }
+.bcard .acts .primary { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); flex: 1.6; }
+.bcard .acts > *:hover { filter: brightness(1.1); }
+
+/* ---------- the picker ---------- */
+#adder { position: fixed; z-index: 50; width: 380px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 16px; box-shadow: 0 18px 50px var(--shadow); animation: am-pop .16s var(--ease); display: flex; flex-direction: column; max-height: min(520px, 80vh); overflow: hidden; }
+#adder .urlrow { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+#adder .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 11px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line-2); }
+#adder .field:focus-within { border-color: var(--acc-line); }
+#adder .field svg { width: 16px; height: 16px; color: var(--fg-3); }
+#adder .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: 14px; }
+#adder .field input::placeholder { color: var(--fg-3); }
+#adder .go { height: 38px; padding: 0 14px; border-radius: 10px; background: var(--acc); color: var(--acc-ink); font-weight: 600; font-size: 13.5px; }
+#adder .fhead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px; }
+#adder .fhead .lab { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); padding-left: 4px; white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+#adder .fhead .field { height: 32px; }
+#adder .files { overflow: auto; padding: 0 6px 8px; }
+#adder .dir { font: 12px var(--mono); color: var(--fg-3); padding: 8px 8px 3px; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+#adder .dir svg { width: 14px; height: 14px; }
+#adder .file { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px 0 22px; border-radius: 9px; font-size: 13.5px; text-align: left; color: var(--fg); }
+#adder .file:hover { background: var(--surface-3); }
+#adder .file svg { width: 16px; height: 16px; color: var(--fg-3); }
+#adder .file.html svg { color: var(--acc); }
+#adder .file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#adder .file small { margin-left: auto; color: var(--fg-3); font-size: 11.5px; flex: none; }
+#adder .file.open small { color: var(--acc); }
+
+/* ---------- the phone: the strip is the chip row ---------- */
+@media (max-width: 899px) {
+  #panestrip { align-items: center; }
+  #panestrip .ptabs { align-items: center; gap: 6px; }
+  #panestrip > .ib { margin: 0; }
+  .ptab { top: 0; height: 34px; border-radius: 99px; border: 1px solid var(--line-2); padding: 0 12px; max-width: 200px; flex: none; }
+  .ptab.on { background: var(--surface-2); border-color: var(--acc-line); padding-right: 6px; }
+  .ptab:not(.on) .tx { display: none; }
+  #view .doc { padding: 18px 18px 48px; }
+  #adder { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; border-radius: 20px 20px 0 0; border-bottom: 0; max-height: 80dvh; animation: am-up .25s var(--ease); padding-bottom: env(safe-area-inset-bottom); }
+  #adder .file { height: 44px; }
+  #adder .field, #adder .fhead .field, #adder .go { height: 42px; }
+}
