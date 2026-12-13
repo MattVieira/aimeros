@@ -30,7 +30,7 @@
 /* the desk: a panel on the right edge. The phone keeps .msheet's rise from the bottom, cut short so the
    window stays in view above it. */
 @media (min-width: 900px) {
-  #settings { left: auto; right: 12px; top: 12px; bottom: 12px; width: 336px; max-height: none; border-radius: 18px; border: 1px solid var(--line-2); box-shadow: 0 18px 50px var(--shadow); animation: am-pop .16s var(--ease); }
+  #settings { left: auto; right: 12px; top: 12px; bottom: 12px; width: 380px; max-height: none; border-radius: 18px; border: 1px solid var(--line-2); box-shadow: 0 18px 50px var(--shadow); animation: am-pop .16s var(--ease); }
   #settings .grab { display: none; }
   #settings .mh { padding-top: 12px; }
 }
