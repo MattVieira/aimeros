@@ -103,6 +103,19 @@ svg .f { fill: currentColor; stroke: none; }
 #divider { flex: none; width: 9px; margin: 0 -4px; cursor: col-resize; position: relative; z-index: 6; touch-action: none; }
 #divider::before { content: ""; position: absolute; inset: 0 4px; background: var(--line-2); transition: background .15s, inset .15s; }
 #hamb, #mseg, #sscrim, #dclose { display: none; }
+/* On the desk the tab strip and the conversation's tools share one row: the active tab already names the
+   conversation, so the header's icon and title stay home and only its buttons sit at the strip's right end. */
+@media (min-width: 900px) {
+  #left { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
+  #tabstrip { grid-area: 1 / 1; }
+  #lrow { grid-area: 1 / 2; height: 44px; padding: 0 6px 0 4px; gap: 2px; background: var(--bg-2); }
+  #tabstrip:empty + #lrow { grid-column: 1 / -1; }
+  #lbody { grid-area: 2 / 1 / 3 / -1; }
+  #lhead { flex: none; gap: 2px; }
+  #hicon, #htitle { display: none; }
+  #lrow .ib { width: 34px; height: 34px; border-radius: 9px; }
+  #lrow .ib svg { width: 18px; height: 18px; }
+}
 
 /* ---------- a space ---------- */
 /* its glyph: the emoji that leads its name, or its first letter, with herdr's status as a dot */
