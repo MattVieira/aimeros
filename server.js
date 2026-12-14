@@ -130,6 +130,7 @@ const STATIC = {
   '/icon.svg': [`public/logo/${LOGO}/icon.svg`, 'image/svg+xml'],
   '/mark.svg': [`public/logo/${LOGO}/mark.svg`, 'image/svg+xml'],
   '/icon-32.png': [`public/logo/${LOGO}/icon-32.png`, 'image/png'],
+  '/favicon.ico': [`public/logo/${LOGO}/icon-32.png`, 'image/png'],
   '/icon-180.png': [`public/logo/${LOGO}/icon-180.png`, 'image/png'],
   '/icon-192.png': [`public/logo/${LOGO}/icon-192.png`, 'image/png'],
   '/icon-512.png': [`public/logo/${LOGO}/icon-512.png`, 'image/png'],
