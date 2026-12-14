@@ -8,20 +8,36 @@ aimeros is a window onto [herdr](https://herdr.dev): its spaces, terminals, and 
 
 The rest of your process lives in your repos, like how leads, workers or a chief of staff behave. aimeros doesn't care which.
 
+![A space in aimeros: spaces on the left, an agent's conversation in the middle, the plan it is working from as a pane on the right](docs/screenshots/desktop.png)
+
+<table><tr>
+<td width="62%"><img src="docs/screenshots/schedules.png" alt="The Schedules pane: scripts and prompts that run on their own in this space"></td>
+<td><img src="docs/screenshots/phone.png" alt="The same conversation on a phone"></td>
+</tr><tr>
+<td>Schedules: scripts and prompts that run on their own, each run a new tab.</td>
+<td>The same space on a phone.</td>
+</tr></table>
+
 Open a space at `/` to pick a theme and switch between chat and the live terminal. Panes stay with the space as you move between conversations. From a herdr terminal, run `bin/aimeros pane open README.md` to show this file in that space, or `bin/aimeros --skill` for the CLI manual.
 
 ## Run it
 
-You need Node 22.9 or newer and [herdr-core](https://github.com/herdrdev/herdr-core), which puts `hc` on your PATH:
+aimeros does not run terminals itself: it is a window onto **herdr**. You need:
 
-```sh
-curl -fsSL https://releases.herdr.dev/core/install.sh | sh
-```
+- **[herdr-core](https://github.com/herdrdev/herdr-core)** (`hc`) on the same machine. It runs the terminals and keeps the spaces and tabs aimeros shows. Without it aimeros has nothing to show. Install it with:
+
+  ```sh
+  curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+  hc --version   # check that it is on your PATH
+  ```
+
+- **Node 22.9** or newer.
+- **[Claude Code](https://claude.com/claude-code)** or Codex, for agent conversations. Plain shells work without them.
 
 Then:
 
 ```sh
-git clone <this repo> aimeros && cd aimeros
+git clone https://github.com/tonylampada/aimeros && cd aimeros
 npm install && npm start
 ```
 
