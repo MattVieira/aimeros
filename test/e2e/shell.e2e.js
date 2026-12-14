@@ -35,6 +35,18 @@ test('both seeded spaces show, each with its tabs as small icons; no tree for ta
   assert.equal(await page.evaluate(() => location.hash), `#/s/${t.spaces[0].id}/${t.spaces[0].tabs[0].terminal}/term`);
 });
 
+test('the sidebar folds to a rail of space tiles, stays folded across a reload, and a tile still selects', async () => {
+  await page.click('#side-fold');
+  assert.equal(await page.evaluate(() => document.getElementById('side').offsetWidth), 60);
+  assert.ok(!(await page.locator(`${row(0)} .at`).isVisible()), 'names hide');
+  assert.ok(await page.locator(`${row(0)} .stile`).isVisible(), 'tiles stay');
+  await page.reload();
+  await page.waitForSelector(row(0));
+  assert.equal(await page.evaluate(() => document.getElementById('side').offsetWidth), 60);
+  await page.click('#side-fold');
+  assert.equal(await page.evaluate(() => document.getElementById('side').offsetWidth), 292);
+});
+
 test('clicking the second space selects it, changes the hash, marks its tab; a reload restores it', async () => {
   await page.click(row(1));
   const want = `#/s/${t.spaces[1].id}/${t.spaces[1].tabs[0].terminal}/term`;

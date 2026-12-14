@@ -14,7 +14,7 @@ export function mount(AM) {
   const stateOf = (sp) => (sp.convs.some((c) => c.status === 'blocked') ? 'blocked' : sp.convs.some((c) => c.status === 'working') ? 'working' : 'idle');
   const pill = (sp) => { const st = stateOf(sp); return st === 'idle' ? '' : `<span class="stl ${st}">${st}</span>`; };
   const tile = (sp) => `<span class="stile"><span class="sg">${esc(glyph(sp.name))}</span><i class="sd ${stateOf(sp)}"></i></span>`;
-  const spaceRow = (sp) => `<div class="sprow ${stateOf(sp)} ${sp.id === AM.sel.space ? 'cur' : ''}" role="button" tabindex="0" data-space="${esc(sp.id)}" data-rn style="${themeVars(themeOf(sp))}">${tile(sp)}<div class="grow"><div class="at" data-rename="space:${esc(sp.id)}">${esc(label(sp.name) || 'Untitled')}</div>${minis(sp)}</div>${pill(sp)}</div>`;
+  const spaceRow = (sp) => `<div class="sprow ${stateOf(sp)} ${sp.id === AM.sel.space ? 'cur' : ''}" role="button" tabindex="0" data-space="${esc(sp.id)}" title="${esc(label(sp.name) || 'Untitled')}" data-rn style="${themeVars(themeOf(sp))}">${tile(sp)}<div class="grow"><div class="at" data-rename="space:${esc(sp.id)}">${esc(label(sp.name) || 'Untitled')}</div>${minis(sp)}</div>${pill(sp)}</div>`;
 
   const kind = (c) => (c.agent === 'claude-code' ? 'claude' : c.agent === 'codex' ? 'codex' : 'shell');
   const agentIcon = (c) => `<span class="aicon ${kind(c)}">${icon(c.agent === 'codex' ? 'codex' : c.agent ? 'agent' : 'term')}<span class="sd ${esc(c.status || '')}"></span></span>`;
@@ -53,7 +53,7 @@ export function mount(AM) {
   }
 
   // The foot is static: build it once so nothing in it is redrawn under a click.
-  $('#sidefoot').innerHTML = `<button id="settings-btn">${icon('sliders')}Settings</button>`;
+  $('#sidefoot').innerHTML = `<button id="settings-btn" title="Settings">${icon('sliders')}Settings</button>`;
   $('#settings-btn').onclick = () => { drawer(false); AM.emit('settings.open'); };
 
   // ----- the drawer (phone) -----
@@ -93,7 +93,19 @@ export function mount(AM) {
 
   // ----- new space -----
   const tools = $('#sidetools');
-  tools.innerHTML = `<button class="ib sm" id="space-add" aria-label="New space">${icon('plus')}</button>`;
+  tools.innerHTML = `<button class="ib sm" id="space-add" aria-label="New space">${icon('plus')}</button><button class="ib sm" id="side-fold" aria-label="Collapse the sidebar">${icon('left')}</button>`;
+  // ----- the fold (desk): the sidebar shrinks to a rail of space tiles. Per browser, like the split. -----
+  const FOLD = 'aimeros.sidefold';
+  const fold = (on) => {
+    document.body.classList.toggle('sidefold', on);
+    $('#side-fold').setAttribute('aria-label', on ? 'Expand the sidebar' : 'Collapse the sidebar');
+    try { localStorage.setItem(FOLD, on ? '1' : ''); } catch {}
+    window.dispatchEvent(new Event('resize')); // the terminal refits to the room it gained
+  };
+  let folded = false;
+  try { folded = localStorage.getItem(FOLD) === '1'; } catch {}
+  fold(folded);
+  $('#side-fold').onclick = () => fold(!document.body.classList.contains('sidefold'));
   function selectWhenThere() {
     if (!after || !AM.state.spaces.some((s) => s.id === after)) return;
     const id = after; after = null;

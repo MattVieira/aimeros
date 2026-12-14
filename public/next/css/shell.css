@@ -117,6 +117,23 @@ svg .f { fill: currentColor; stroke: none; }
   #lrow .ib svg { width: 18px; height: 18px; }
 }
 
+/* the fold (sidebar.js): on the desk the sidebar can shrink to a rail of space tiles, each with its status dot */
+@media (min-width: 900px) {
+  body.sidefold #side { width: 60px; }
+  body.sidefold .dhead { justify-content: center; padding: 0; }
+  body.sidefold .dhead > :not(#sidetools), body.sidefold #space-add { display: none; }
+  body.sidefold #side-fold svg { transform: rotate(180deg); }
+  body.sidefold .sidescroll { padding: 4px 8px 8px; scrollbar-width: none; }
+  body.sidefold :is(.sec, .kids, #loose, .minis, .sprow .grow, .sprow .stl) { display: none; }
+  body.sidefold .sprow { justify-content: center; padding: 5px 0; background: transparent; border-color: transparent; }
+  body.sidefold .sprow:hover { background: var(--surface); }
+  body.sidefold .sprow.cur { background: var(--surface); border-color: var(--acc); }
+  body.sidefold .spblk { margin-bottom: 2px; }
+  body.sidefold #sidefoot { padding: 6px; }
+  body.sidefold #sidefoot button { justify-content: center; padding: 0; font-size: 0; gap: 0; }
+}
+@media (max-width: 899px) { #side-fold { display: none; } }
+
 /* ---------- a space ---------- */
 /* its glyph: the emoji that leads its name, or its first letter, with herdr's status as a dot */
 .stile { --sz: 30px; width: var(--sz); height: var(--sz); border-radius: calc(var(--sz) * .3); flex: none; display: grid; place-items: center; position: relative; background: var(--bg); border: 1.5px solid var(--acc); color: var(--acc); font-weight: 700; font-size: calc(var(--sz) * .5); line-height: 1; }
