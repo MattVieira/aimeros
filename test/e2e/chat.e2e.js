@@ -87,6 +87,23 @@ test('chat: a picked png shows as a chip in the tray', async () => {
   assert.ok(await page.locator('#send').isEnabled());
 });
 
+test('chat: a file dropped on the chat lands in the tray', async () => {
+  const before = await page.locator('#atts .att').count();
+  const shown = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(['hello'], 'dropped.txt', { type: 'text/plain' }));
+    const chat = document.querySelector('#chat');
+    chat.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    const over = chat.classList.contains('dropping');
+    chat.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    return { over, after: chat.classList.contains('dropping') };
+  });
+  assert.deepEqual(shown, { over: true, after: false }, 'the drop target shows while dragging, and goes');
+  await page.locator('#atts .att.doc', { hasText: 'dropped.txt' }).waitFor();
+  assert.equal(await page.locator('#atts .att').count(), before + 1);
+  await page.locator('#atts .att.doc', { hasText: 'dropped.txt' }).locator('[data-unatt]').click();
+});
+
 test('the ⋯ menu opens the details sheet for this terminal', async () => {
   await page.click('#more');
   await page.locator('#menu button[data-act="details"]').click();

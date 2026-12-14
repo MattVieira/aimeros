@@ -429,3 +429,6 @@ body.show-thinking #lbody .th, body.show-thinking #lbody .meta { display: block;
   body[data-kb="1"] #app { position: fixed; inset: var(--vvt) 0 auto; }
   body[data-kb="1"] #dock { padding-bottom: 0; }
 }
+
+/* a file dragged over the chat: the whole conversation is the drop target */
+#chat.dropping::after { content: "Drop to attach"; position: absolute; inset: 8px; z-index: 20; display: grid; place-items: center; border: 2px dashed var(--acc); border-radius: 16px; background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--acc); font-weight: 650; font-size: 15px; pointer-events: none; }

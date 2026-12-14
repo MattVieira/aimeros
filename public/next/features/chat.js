@@ -469,6 +469,20 @@ export function mount(AM) {
     m.classList.add('up');
     m.hidden = false;
   };
+  // Files dragged from the desktop onto the chat land in the tray, the same as picked ones.
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  const drop = $('#chat');
+  let dragDepth = 0;
+  drop.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (++dragDepth === 1) drop.classList.add('dropping'); });
+  drop.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  drop.addEventListener('dragleave', (e) => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; drop.classList.remove('dropping'); } });
+  drop.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0; drop.classList.remove('dropping');
+    addFiles([...e.dataTransfer.files]);
+    input.focus();
+  });
   // Desktop paste and the iOS paste menu both arrive as a paste event carrying files.
   input.addEventListener('paste', (e) => {
     const files = [...(e.clipboardData?.files || [])];
