@@ -39,7 +39,7 @@ async function main() {
     die(1, `aimeros: ${error || text.trim() || res.status}`);
   }
   if (cmd.verb === 'voice.test') {
-    const audio = await call('/api/tts/speech' + cmd.query, 'POST', JSON.stringify({ text: cmd.text }));
+    const audio = await call('/api/tts/speech' + cmd.query, 'POST', JSON.stringify({ text: cmd.text, stream: false }));
     const result = await call('/api/stt/transcribe' + cmd.query, 'POST', await audio.arrayBuffer(), audio.headers.get('content-type') || 'audio/wav');
     const { text } = await result.json();
     console.log(JSON.stringify({ spoken: cmd.text, transcribed: text }));

@@ -88,3 +88,60 @@ test('dictation posts mono WAV, edits at the caret and discards the next take', 
   await page.click('.dict-discard');
   assert.equal(await page.inputValue('#input'), 'um olá dois');
 });
+
+test('one PCM stream per reply, queued through playback, Stop disconnects the engine', { timeout: 15000 }, async t => {
+  const { once } = require('node:events');
+  const engine = require('node:http').createServer();
+  const requests = [];
+  engine.on('request', async (req, res) => {
+    if (req.url !== '/v1/audio/speech') return res.end('{}');
+    let body = '';
+    req.setEncoding('utf8');
+    for await (const chunk of req) body += chunk;
+    requests.push(JSON.parse(body));
+    res.writeHead(200, { 'content-type': 'audio/pcm', 'x-sample-rate': '16000' });
+    res.write(Buffer.alloc(1));
+    if (requests.length === 1) res.end(Buffer.alloc(15999));
+    else {
+      res.once('close', () => engine.emit('cancelled'));
+      res.write(Buffer.alloc(64000));
+    }
+  });
+  engine.listen(0, '127.0.0.1');
+  await once(engine, 'listening');
+  t.after(() => { engine.closeAllConnections(); engine.close(); });
+  const app = await open({ spaces: [{ name: 'Speech' }] });
+  t.after(app.stop);
+  const { page, spaces: [space] } = app;
+  page.setDefaultTimeout(3500);
+  const url = 'http://127.0.0.1:' + engine.address().port;
+  const text = 'Primeira frase. Outra frase bem comprida! '.repeat(8).trim();
+  await page.evaluate(async ({ url, conv }) => {
+    await fetch('/api/settings', { method: 'PATCH', body: JSON.stringify({ voice: { tts: { url } } }) });
+    AM.select({ conv, mode: 'chat' });
+    window.started = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.length > 1) started.push(this);
+      return start.apply(this, args);
+    };
+  }, { url, conv: space.tabs[0].terminal });
+  await page.evaluate(({ t, text }) => {
+    AM.emit('live', { type: 'chat', t, items: [{ role: 'assistant', text, id: 'first' }] });
+  }, { t: space.tabs[0].terminal, text });
+  await page.click('[data-speak="a:first"]');
+  await page.evaluate(t => {
+    localStorage.autoRead = '1';
+    AM.emit('live', { type: 'items', t, items: [{ role: 'assistant', text: 'Segundo.', id: 'second' }] });
+  }, space.tabs[0].terminal);
+  await page.waitForFunction(() => started.length && started[0].buffer.sampleRate === 16000);
+  assert.deepEqual(requests.map(r => r.input), [text]);
+  assert.equal(requests[0].stream, true);
+  await page.waitForFunction(() => started.reduce((n, s) => n + s.buffer.length, 0) > 8000);
+  assert.deepEqual(requests.map(r => r.input), [text, 'Segundo.']);
+  const cancelled = once(engine, 'cancelled');
+  await page.click('button[title="Stop"]');
+  await cancelled;
+  assert.equal(await page.evaluate(() => started.at(-1).context.state === "running" &&
+    [...document.querySelectorAll('audio')].every(el => el.paused && !el.srcObject)), true);
+});

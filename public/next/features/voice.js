@@ -1,3 +1,5 @@
+import { prime, primeAudio, streamSpeech } from './speech.js';
+
 function stripEmoji(s) { // spoken text only
   return s
     .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ' ')
@@ -37,52 +39,6 @@ export function stripForSpeech(text) {
     .replace(/[`*#\[\]()~]/g, ' ');                             // leftovers, as before
   return tidy(stripEmoji(t));
 }
-const ABBR = /(?:^|\s)(?:sr|sra|dr|dra|prof|ex|etc|obs|vs|nº|n|p|pág|fig|aprox|min|máx|mín|eg|ie|e\.g|i\.e)\.$/i;
-export function splitSentences(text, { min = 12, max = 220 } = {}) {
-  const src = String(text == null ? '' : text).trim();
-  if (!src) return [];
-  const raw = [];
-  let cur = '';
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === '\n') { if (cur.trim()) raw.push(cur.trim()); cur = ''; continue; }
-    cur += ch;
-    if (!/[.!?…]/.test(ch)) continue;
-    // a run of marks ("?!", "...") ends together
-    while (i + 1 < src.length && /[.!?…"')\]]/.test(src[i + 1])) cur += src[++i];
-    const nxt = src[i + 1];
-    if (nxt !== undefined && !/\s/.test(nxt)) continue;                   // 1.5, v2.0, e.g.x
-    if (ch === '.' && ABBR.test(cur)) continue;
-    raw.push(cur.trim());
-    cur = '';
-  }
-  if (cur.trim()) raw.push(cur.trim());
-
-  // too short to be worth a request on its own: rides with the next one
-  const merged = [];
-  for (const s of raw) {
-    if (merged.length && merged[merged.length - 1].length < min) merged[merged.length - 1] += ' ' + s;
-    else merged.push(s);
-  }
-  if (merged.length > 1 && merged[merged.length - 1].length < min) {
-    const last = merged.pop();
-    merged[merged.length - 1] += ' ' + last;
-  }
-  // too long to start fast: cut at the last comma (or space) before max
-  const out = [];
-  for (let s of merged) {
-    while (s.length > max) {
-      let cut = s.lastIndexOf(', ', max);
-      if (cut < min) cut = s.lastIndexOf(' ', max);
-      if (cut < min) { out.push(s.slice(0, max)); s = s.slice(max); continue; }
-      out.push(s.slice(0, cut + (s[cut] === ',' ? 1 : 0)).trim());
-      s = s.slice(cut + 1).trim();
-    }
-    if (s) out.push(s);
-  }
-  return out;
-}
-
 let globalVoice = {}, revision = 0;
 export const spaceQuery = id => id ? '?space=' + encodeURIComponent(id) : '';
 export function voiceFor(space) {
@@ -115,50 +71,17 @@ export function initVoice(AM) {
   AM.on('live', m => { if (m.type === 'settings') update(m.settings); });
   AM.on('conn', up => { if (up) load(); });
   load();
-  // Safari requires the first source and resume inside a gesture. A phone can
-  // interrupt the context again when dictation takes the audio session.
-  for (const event of ['touchend', 'click', 'keydown']) document.addEventListener(event, () => {
-    if (speech.auto || context) unlock();
-  }, true);
+  prime(() => speech.auto, () => speech.stop());
 }
 
-let context, current, source;
+let current;
 const queue = [];
-function unlock() {
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  if (!context || context.state === 'closed') {
-    context = new Audio();
-    const silent = context.createBufferSource();
-    silent.buffer = context.createBuffer(1, 1, context.sampleRate);
-    silent.connect(context.destination);
-    silent.start();
-  }
-  if (context.state !== 'running') context.resume().catch(() => {});
-}
 
 async function play(job) {
   current = job;
   speech.paint();
   try {
-    unlock();
-    if (!context) throw new Error('Audio unavailable');
-    for (const text of splitSentences(job.text)) {
-      const response = await fetch('/api/tts/speech' + spaceQuery(job.space), {
-        method: 'POST', signal: job.controller.signal,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: job.voice }),
-      });
-      if (!response.ok) throw new Error('Speech unavailable (' + response.status + ')');
-      const buffer = await context.decodeAudioData(await response.arrayBuffer());
-      if (current !== job) return;
-      unlock();
-      source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(context.destination);
-      await new Promise(resolve => { source.onended = resolve; source.start(); });
-      if (current !== job) return;
-      source = null;
-    }
+    await streamSpeech('/api/tts/speech' + spaceQuery(job.space), job);
   } catch (e) {
     if (current === job) toast(e.message);
   } finally {
@@ -174,7 +97,7 @@ export const speech = {
   get auto() { return localStorage.autoRead === '1'; },
   set auto(on) {
     localStorage.autoRead = on ? '1' : '0';
-    if (on) unlock(); else this.stop();
+    if (on) primeAudio(); else this.stop();
   },
   paint() {
     for (const b of document.querySelectorAll('[data-speak]')) {
@@ -191,8 +114,6 @@ export const speech = {
     queue.length = 0;
     current?.controller.abort();
     current = null;
-    source?.stop();
-    source = null;
     this.paint();
   },
   toggle(key, text, space, voice) {
