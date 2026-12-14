@@ -191,3 +191,19 @@ test('attachments: hc put paths are lifted out of the text, for claude (with its
   cx.poll();
   assert.deepStrictEqual([cx.items[0].text, cx.items[0].files], ['Describe it', [P]]);
 });
+
+test('claude: a message typed mid-turn (a queued_command attachment) is a user message in its place', () => {
+  const f = tmp([
+    { type: 'assistant', uuid: 'a1', message: { content: [{ type: 'text', text: 'Running the tests.' }] } },
+    { type: 'attachment', uuid: 'q1', timestamp: 't1', attachment: { type: 'queued_command', prompt: 'how do I kill a space?', commandMode: 'prompt', origin: { kind: 'human' } } },
+    { type: 'attachment', uuid: 'q2', attachment: { type: 'queued_command', commandMode: 'prompt', prompt: [{ type: 'text', text: '[Image #9] Look at the bug' }, { type: 'image', source: { type: 'base64', data: 'x' } }] } },
+    { type: 'attachment', uuid: 'n1', attachment: { type: 'queued_command', commandMode: 'task-notification', prompt: '<task-notification>done</task-notification>' } },
+    { type: 'attachment', uuid: 'h1', attachment: { type: 'hook_success' } },
+    { type: 'assistant', uuid: 'a2', message: { content: [{ type: 'text', text: 'Like this.' }] } },
+  ]);
+  const tr = new Transcript(f, 'claude-code');
+  tr.poll();
+  assert.deepStrictEqual(tr.items.map((i) => [i.role, i.text, i.images]), [
+    ['assistant', 'Running the tests.', undefined], ['user', 'how do I kill a space?', undefined], ['user', 'Look at the bug', 1], ['assistant', 'Like this.', undefined],
+  ]);
+});
