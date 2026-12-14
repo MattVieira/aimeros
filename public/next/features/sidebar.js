@@ -1,4 +1,5 @@
-// The sidebar: every space in its own theme, the current one open on its conversation tree, the terminals
+// The sidebar: every space in its own theme with its tabs as small read-only icons, the current one open on
+// the conversation families (a tab with children), the terminals
 // that belong to no space, and Settings in the foot. On the phone it is the drawer.
 // Spaces rename and reorder, a conversation renames, and `+` in the head makes a space: all saved to herdr
 // through the T3 routes. Rows carry data-rid / data-rename for the gesture engine.
@@ -13,13 +14,26 @@ export function mount(AM) {
   const stateOf = (sp) => (sp.convs.some((c) => c.status === 'blocked') ? 'blocked' : sp.convs.some((c) => c.status === 'working') ? 'working' : 'idle');
   const pill = (sp) => { const st = stateOf(sp); return st === 'idle' ? '' : `<span class="stl ${st}">${st}</span>`; };
   const tile = (sp) => `<span class="stile"><span class="sg">${esc(glyph(sp.name))}</span><i class="sd ${stateOf(sp)}"></i></span>`;
-  const spaceRow = (sp) => `<div class="sprow ${stateOf(sp)} ${sp.id === AM.sel.space ? 'cur' : ''}" role="button" tabindex="0" data-space="${esc(sp.id)}" data-rn style="${themeVars(themeOf(sp))}">${tile(sp)}<div class="grow"><div class="at" data-rename="space:${esc(sp.id)}">${esc(label(sp.name) || 'Untitled')}</div>${sp.aim ? `<div class="as">${esc(sp.aim)}</div>` : ''}</div>${pill(sp)}</div>`;
+  const spaceRow = (sp) => `<div class="sprow ${stateOf(sp)} ${sp.id === AM.sel.space ? 'cur' : ''}" role="button" tabindex="0" data-space="${esc(sp.id)}" data-rn style="${themeVars(themeOf(sp))}">${tile(sp)}<div class="grow"><div class="at" data-rename="space:${esc(sp.id)}">${esc(label(sp.name) || 'Untitled')}</div>${sp.aim ? `<div class="as">${esc(sp.aim)}</div>` : ''}${minis(sp)}</div>${pill(sp)}</div>`;
 
   const kind = (c) => (c.agent === 'claude-code' ? 'claude' : c.agent === 'codex' ? 'codex' : 'shell');
   const agentIcon = (c) => `<span class="aicon ${kind(c)}">${icon(c.agent === 'codex' ? 'codex' : c.agent ? 'agent' : 'term')}<span class="sd ${esc(c.status || '')}"></span></span>`;
   const right = (c) => (c.says ? `<span class="badge">${c.says}</span>` : '')
     + (c.status === 'working' ? '<span class="pulse"><i></i><i></i><i></i></span>' : c.status === 'blocked' ? '<span class="stl blocked">blocked</span>' : c.status === 'error' ? '<span class="stl error">error</span>' : '');
   const convRow = (c) => `<div class="crow ${c.depth ? '' : 'root'} ${c.address === AM.sel.conv ? 'sel' : ''}" role="button" tabindex="0" data-conv="${esc(c.address)}" data-depth="${c.depth}" data-rn style="--d:${c.depth}">${agentIcon(c)}<span class="ct" data-rename="conv:${esc(c.address)}">${esc(c.title)}</span><span class="cr">${right(c)}</span></div>`;
+  // The space's tabs at a glance, read only: what runs, and a dot only when it wants attention. The tab
+  // strip is where you pick them, so the tree below keeps only conversations that spawned children.
+  const LOUD = ['working', 'blocked', 'error'];
+  const mini = (c) => `<span class="aicon mini ${kind(c)} ${c.address === AM.sel.conv ? 'on' : ''}" title="${esc(c.title)}${LOUD.includes(c.status) ? ` · ${c.status}` : ''}">${icon(c.agent === 'codex' ? 'codex' : c.agent ? 'agent' : 'term')}${LOUD.includes(c.status) ? `<span class="sd ${c.status}"></span>` : ''}</span>`;
+  function minis(sp) { const roots = sp.convs.filter((c) => !c.depth); return roots.length ? `<div class="minis">${roots.map(mini).join('')}</div>` : ''; }
+  // Only the families: a tab with children, and its descendants. A lone tab is already in the strip.
+  function families(convs) {
+    const out = []; let fam = [];
+    const flush = () => { if (fam.length > 1) out.push(...fam); fam = []; };
+    for (const c of convs) { if (!c.depth) flush(); fam.push(c); }
+    flush();
+    return out;
+  }
 
   let saving = 0;   // requests out: the sidebar keeps what the gesture left on screen until they settle
   let after = null; // a space to select once a state carries it
@@ -30,7 +44,8 @@ export function mount(AM) {
     tree.dataset.reorder = 'spaces';
     tree.innerHTML = st.spaces.map((sp) => {
       const cur = sp.id === AM.sel.space;
-      const kids = cur ? `<div class="kids" data-nodrag>${sp.convs.map(convRow).join('') || '<div class="none">No conversations</div>'}</div>` : '';
+      const fam = cur ? families(sp.convs) : [];
+      const kids = fam.length ? `<div class="kids" data-nodrag>${fam.map(convRow).join('')}</div>` : '';
       return `<div class="spblk ${cur ? 'cur' : ''}" data-rid="${esc(sp.id)}">${spaceRow(sp)}${kids}</div>`;
     }).join('') || '<div class="none">No spaces in herdr yet</div>';
     loose.innerHTML = st.loose.length ? `<div class="sec">Other terminals</div><div class="kids flat">${st.loose.map(convRow).join('')}</div>` : '';

@@ -79,8 +79,8 @@ test('double-click, type, Enter: the doc has that name', async () => {
   await page.waitForSelector('.toast');
   assert.equal(await page.locator('.toast').first().textContent(), 'Saved to herdr');
   await page.waitForFunction((s) => document.querySelector(s).textContent === '🚀 build' && !document.querySelector(s).classList.contains('editing'), `${handle(made.id)} .tt`);
-  // the sidebar's row for the same terminal follows
-  await page.waitForFunction((a) => document.querySelector(`.crow[data-conv="${a}"] .ct`).textContent === '🚀 build', made.terminal);
+  // the sidebar's icon for the same terminal follows
+  await page.locator('.sprow.cur .mini[title="🚀 build"]').waitFor();
 });
 
 test('dragging the third handle before the first changes the doc order', async () => {

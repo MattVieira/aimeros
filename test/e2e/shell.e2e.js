@@ -24,19 +24,23 @@ test('every slot from contracts.md is in the page, in layout A order', async () 
   assert.ok(await page.evaluate(() => ['panestrip', 'rtools', 'addr', 'view'].every((id) => document.getElementById('right').contains(document.getElementById(id)))));
 });
 
-test('both seeded spaces show, the first one open on its conversations', async () => {
+const minis = (i) => page.locator(`${row(i)} .mini`).count();
+
+test('both seeded spaces show, each with its tabs as small icons; no tree for tabs without children', async () => {
   assert.deepEqual(await page.locator('.sprow .at').allTextContents(), ['Export', 'Review']);
   assert.match(await page.locator(row(0)).getAttribute('class'), /\bcur\b/);
-  assert.deepEqual(await page.locator('.crow').evaluateAll((els) => els.map((e) => e.dataset.conv)), t.spaces[0].tabs.map((x) => x.terminal));
+  assert.equal(await minis(0), t.spaces[0].tabs.length);
+  assert.equal(await minis(1), t.spaces[1].tabs.length);
+  assert.equal(await page.locator('.crow').count(), 0);
   assert.equal(await page.evaluate(() => location.hash), `#/s/${t.spaces[0].id}/${t.spaces[0].tabs[0].terminal}/term`);
 });
 
-test('clicking the second space selects it, changes the hash, shows its conversations; a reload restores it', async () => {
+test('clicking the second space selects it, changes the hash, marks its tab; a reload restores it', async () => {
   await page.click(row(1));
   const want = `#/s/${t.spaces[1].id}/${t.spaces[1].tabs[0].terminal}/term`;
   assert.equal(await page.evaluate(() => location.hash), want);
   assert.match(await page.locator(row(1)).getAttribute('class'), /\bcur\b/);
-  assert.deepEqual(await page.locator('.crow').evaluateAll((els) => els.map((e) => e.dataset.conv)), [t.spaces[1].tabs[0].terminal]);
+  assert.match(await page.locator(`${row(1)} .mini`).first().getAttribute('class'), /\bon\b/);
   await page.reload();
   await page.waitForSelector('body[data-ready="1"]');
   assert.equal(await page.evaluate(() => location.hash), want);
@@ -44,12 +48,12 @@ test('clicking the second space selects it, changes the hash, shows its conversa
   assert.deepEqual(await page.evaluate(() => [window.AM.sel.space, window.AM.sel.conv]), [t.spaces[1].id, t.spaces[1].tabs[0].terminal]);
 });
 
-test('picking a conversation selects it; coming back to the space restores it', async () => {
+test('picking a tab selects it and marks its icon; coming back to the space restores it', async () => {
   await pick(0);
   const second = t.spaces[0].tabs[1].terminal;
-  await page.click(`.crow[data-conv="${second}"]`);
+  await page.locator('#tabstrip .htab').nth(1).click();
   assert.equal(await page.evaluate(() => window.AM.sel.conv), second);
-  assert.match(await page.locator(`.crow[data-conv="${second}"]`).getAttribute('class'), /\bsel\b/);
+  await page.waitForFunction((s) => document.querySelectorAll(s)[1]?.classList.contains('on'), `${row(0)} .mini`);
   await page.click(row(1));
   await page.click(row(0));
   assert.equal(await page.evaluate(() => window.AM.sel.conv), second);

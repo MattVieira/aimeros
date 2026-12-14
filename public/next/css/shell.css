@@ -128,6 +128,13 @@ svg .f { fill: currentColor; stroke: none; }
 .sprow.cur { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
 .sprow .at { font-weight: 600; font-size: 14.5px; line-height: 1.3; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sprow .as { font-size: 12.5px; color: var(--fg-2); margin-top: 1px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* the space's tabs at a glance (sidebar.js): read only, a dot only when one wants attention */
+.minis { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.aicon.mini { width: 20px; height: 20px; border-radius: 6px; }
+.aicon.mini svg { width: 13px; height: 13px; }
+.aicon.mini.on { box-shadow: 0 0 0 1.5px var(--acc-line); }
+.aicon.mini .sd { width: 9px; height: 9px; right: -3px; bottom: -3px; border-color: var(--surface); }
+.sprow:hover .aicon.mini .sd { border-color: var(--surface-2); }
 
 /* ---------- rename and reorder ---------- */
 [data-rid], [data-rn] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
