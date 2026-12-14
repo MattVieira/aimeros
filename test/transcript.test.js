@@ -215,3 +215,9 @@ test('liftFiles lifts <pane-ref> lines out of the text into refs', () => {
   assert.deepEqual(f.refs, [{ pane: 'README.md', src: '/r/README.md', at: 'Run it', kind: 'code block', text: 'curl <x> & sh' }]);
   assert.deepEqual(liftFiles('plain').refs, []);
 });
+
+test('liftFiles drops the wrapper Claude Code puts around a long paste', () => {
+  const { liftFiles } = require('../lib/transcript');
+  assert.equal(liftFiles('<pasted_content id="181d">\nfirst line\n\nsecond\n</pasted_content id="181d">').text, 'first line\n\nsecond');
+  assert.equal(liftFiles('look:\n<pasted_content id="ab">\nbody\n</pasted_content id="ab">\nthanks').text, 'look:\nbody\nthanks');
+});
