@@ -91,20 +91,21 @@ test('an html pane keeps its state across a pane switch and a space switch', asy
   assert.equal(await frame.evaluate((el) => el.kept), true, 'the same iframe node');
 });
 
-test('a page in a pane cannot write: its POST leaves the aim unchanged', async () => {
-  await t.api('/api/space/aim', { space: S0, aim: 'Keep me' });
+test('a page in a pane cannot write: its POST leaves the space theme unchanged', async () => {
+  await t.api('/api/space/theme', { space: S0, theme: 'nord' });
   const inner = page.frames().find((f) => f.url().includes(`/pane/${ids.count}/f/`));
   assert.ok(inner, 'the html pane is a frame');
   const tried = await inner.evaluate(async (space) => {
-    const body = JSON.stringify({ space, aim: 'hacked' });
+    const body = JSON.stringify({ space, theme: 'dracula' });
     const out = [];
     for (const init of [{ headers: { 'content-type': 'application/json' } }, { mode: 'no-cors' }]) {
-      out.push(await fetch('/api/space/aim', { method: 'POST', body, ...init }).then((r) => r.status, () => 'refused'));
+      out.push(await fetch('/api/space/theme', { method: 'POST', body, ...init }).then((r) => r.status, () => 'refused'));
     }
     return out;
   }, S0);
   assert.ok(tried.every((r) => r !== 200), `no write went through: ${tried}`);
-  assert.equal((await panes()).aim, 'Keep me');
+  assert.equal((await panes()).theme, 'nord');
+  await t.api('/api/space/theme', { space: S0, theme: null });
   assert.equal(await counter(ids.count).textContent(), '3');
 });
 

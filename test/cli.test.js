@@ -38,12 +38,7 @@ test('pane list, switch, close', () => {
   });
 });
 
-test('space aim, aim set, aim clear, show', () => {
-  assert.deepStrictEqual(parse(['space', 'aim'], T, '/w'), { verb: 'space.aim', json: false, method: 'GET', path: '/api/space/show?terminal=t7' });
-  assert.deepStrictEqual(parse(['space', 'aim', 'set', 'Export 50k images in under 30 s'], T, '/w'), {
-    verb: 'space.aim.set', json: false, method: 'POST', path: '/api/space/aim', body: { terminal: 't7', aim: 'Export 50k images in under 30 s' },
-  });
-  assert.deepStrictEqual(parse(['space', 'aim', 'clear'], T, '/w').body, { terminal: 't7', aim: '' });
+test('space show', () => {
   assert.deepStrictEqual(parse(['space', 'show', '--json'], T, '/w'), { verb: 'space.show', json: true, method: 'GET', path: '/api/space/show?terminal=t7' });
 });
 
@@ -72,13 +67,13 @@ test('--space beats $AIMEROS_SPACE, which beats $HC_TERMINAL_ID', () => {
 
 test('no space: every space-scoped line is a usage error outside herdr', () => {
   for (const argv of [['pane', 'open', 'a.md'], ['pane', 'list'], ['pane', 'switch', 'a'], ['pane', 'close', 'a'],
-    ['space', 'aim'], ['space', 'aim', 'set', 'x'], ['space', 'aim', 'clear'], ['space', 'show']]) {
+    ['space', 'show']]) {
     assert.deepStrictEqual(parse(argv, {}, '/w'), { usage: NO_SPACE }, argv.join(' '));
   }
 });
 
 test('anything outside the grammar is a usage error', () => {
-  for (const argv of [['pane'], ['pane', 'open'], ['pane', 'open', 'a', 'b'], ['pane', 'list', 'x'], ['space', 'aim', 'set'],
+  for (const argv of [['pane'], ['pane', 'open'], ['pane', 'open', 'a', 'b'], ['pane', 'list', 'x'], ['space', 'aim'], ['space', 'aim', 'set', 'x'],
     ['space', 'frob'], ['frob'], ['pane', 'list', '--frob'], ['pane', 'open', 'a.md', '--title']]) {
     assert.match(parse(argv, T, '/w').usage || '', /usage:/, argv.join(' '));
   }
@@ -92,14 +87,14 @@ test('format: pane list marks the active pane, space show reads top down', () =>
   assert.deepStrictEqual(format('pane.list', { active: 'p2', panes }).out, ['  p1  md  plan.md  /w/plan.md', '* p2  url  Example  https://example.com']);
   assert.deepStrictEqual(format('pane.list', { active: null, panes: [] }), { out: [], note: 'no panes open' });
   assert.deepStrictEqual(format('space.show', {
-    id: 'sp1', name: '📦 Export', folder: '/w', aim: 'Ship it', active: 'p1', panes,
+    id: 'sp1', name: '📦 Export', folder: '/w', active: 'p1', panes,
     tabs: [{ id: 'tb1', name: '', terminal: 't1' }, { id: 'tb2', name: 'old', terminal: 't2' }],
     convs: [
       { address: 't1', tab: 'tb1', depth: 0, agent: 'claude-code', status: 'working', title: 'lead' },
       { address: 't4', tab: null, depth: 1, agent: null, status: null, title: 'bench' },
     ],
   }).out, [
-    'space: 📦 Export', 'aim: Ship it', 'id: sp1', 'folder: /w', 'tabs:',
+    'space: 📦 Export', 'id: sp1', 'folder: /w', 'tabs:',
     '  t1  claude-code  working  lead', '    t4  shell  -  bench', '  t2  -  finished  old',
     'panes:', '  * p1  md  plan.md  /w/plan.md', '    p2  url  Example  https://example.com',
   ]);
@@ -169,21 +164,12 @@ test('--space and $AIMEROS_SPACE send the pane to the space they name', async ()
   assert.deepStrictEqual((await space(B.id)).panes, []);
 });
 
-test('space aim set, then space aim, round-trips; clear empties it; show prints the space', async () => {
-  const none = await run(['space', 'aim']);
-  assert.deepStrictEqual([none.code, none.out, none.err], [0, '', 'no aim set']);
-  const set = await run(['space', 'aim', 'set', 'Export 50k images   in under 30 s']);
-  assert.deepStrictEqual([set.code, set.out], [0, 'Export 50k images in under 30 s']);
-  assert.strictEqual((await run(['space', 'aim'])).out, 'Export 50k images in under 30 s');
-  assert.strictEqual((await space(A.id)).aim, 'Export 50k images in under 30 s');
+test('space show prints the space', async () => {
   const show = (await run(['space', 'show'])).out.split('\n');
-  assert.deepStrictEqual(show.slice(0, 5), ['space: 📦 Export', 'aim: Export 50k images in under 30 s', `id: ${A.id}`, `folder: ${t.folder}`, 'tabs:']);
-  assert.ok(show[5].startsWith(`  ${A.tabs[0].terminal}  shell  `), show[5]);
+  assert.deepStrictEqual(show.slice(0, 4), ['space: 📦 Export', `id: ${A.id}`, `folder: ${t.folder}`, 'tabs:']);
+  assert.ok(show[4].startsWith(`  ${A.tabs[0].terminal}  shell  `), show[4]);
   assert.match(show[show.length - 1], /^ {2}\* p[a-z0-9]{6} {2}html {2}status\.html {2}/);
   assert.strictEqual(JSON.parse((await run(['space', 'show', '--json'])).out).id, A.id);
-  const clear = await run(['space', 'aim', 'clear']);
-  assert.deepStrictEqual([clear.code, clear.out], [0, 'aim cleared']);
-  assert.strictEqual((await space(A.id)).aim, '');
 });
 
 test('say still posts', async () => {
@@ -204,7 +190,7 @@ test('--skill prints the manual, and the manual covers every verb', async () => 
   const r = await run(['--skill'], { env: {} });
   assert.strictEqual(r.code, 0);
   assert.strictEqual(r.out, fs.readFileSync(path.join(__dirname, '..', 'docs', 'agents.md'), 'utf8').trim());
-  for (const verb of ['pane open', 'pane list', 'pane switch', 'pane close', 'space aim set', 'space aim clear', 'space aim ', 'space show',
+  for (const verb of ['pane open', 'pane list', 'pane switch', 'pane close', 'space show',
     'aimeros say', 'skill install', '--background', '--title', '--space', '--json', '--to', '--dir']) {
     assert.ok(r.out.includes(verb), `the manual does not mention ${verb}`);
   }
@@ -230,7 +216,7 @@ test('a server with no pane routes: exit 1 and "does not know panes yet"; one th
   await new Promise((r) => old.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${old.address().port}`;
   try {
-    for (const args of [['pane', 'list'], ['pane', 'open', 'plan.md'], ['space', 'aim']]) {
+    for (const args of [['pane', 'list'], ['pane', 'open', 'plan.md'], ['space', 'show']]) {
       const r = await run(args, { env: { ...env, AIMEROS_URL: url } });
       assert.deepStrictEqual([r.code, r.out, r.err], [1, '', `aimeros: this server does not know panes yet (${url})`], args.join(' '));
     }

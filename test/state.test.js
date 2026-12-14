@@ -27,23 +27,16 @@ test('/api/state lists the seeded spaces and tabs', async () => {
   assert.deepEqual(s.spaces.map((sp) => sp.tabs), t.spaces.map((sp) => sp.tabs.map((tab) => ({ id: tab.id, name: '', terminal: tab.terminal }))));
   assert.deepEqual(s.spaces[0].convs.map((c) => [c.address, c.tab, c.depth, c.agent, c.state]),
     t.spaces[0].tabs.map((tab) => [tab.terminal, tab.id, 0, null, 'live']));
-  assert.deepEqual([s.spaces[0].aim, s.spaces[0].theme, s.spaces[0].panes, s.spaces[0].active], ['', null, [], null]);
+  assert.deepEqual([s.spaces[0].theme, s.spaces[0].panes, s.spaces[0].active], [null, [], null]);
+  assert.ok(!('aim' in s.spaces[0]));
   assert.deepEqual(s.loose, []);
-});
-
-test('POST /api/space/aim with a terminal sets that terminal\'s space\'s aim', async () => {
-  const sp = t.spaces[1];
-  const r = await t.api('/api/space/aim', { terminal: sp.tabs[0].terminal, aim: '  Review the export PR\n' });
-  assert.deepEqual(r, { space: sp.id, aim: 'Review the export PR' });
-  const s = await t.get('/api/state');
-  assert.deepEqual(s.spaces.map((x) => x.aim), ['', 'Review the export PR']);
-  assert.equal((await t.get(`/api/space/show?terminal=${sp.tabs[0].terminal}`)).aim, 'Review the export PR');
 });
 
 test('a space is found by id, by name, and by name without its emoji', async () => {
   for (const space of [t.spaces[0].id, '📦 Export', 'export']) assert.equal((await t.get(`/api/space/show?space=${encodeURIComponent(space)}`)).id, t.spaces[0].id);
   await assert.rejects(t.get('/api/space/show?space=nowhere'), (e) => e.status === 404 && e.message === 'not in a space: pass --space');
-  await assert.rejects(t.api('/api/space/aim', { aim: 'x' }), (e) => e.status === 404);
+  await assert.rejects(t.api('/api/space/theme', { theme: 'x' }), (e) => e.status === 404);
+  assert.equal((await post('/api/space/aim', { space: t.spaces[0].id, aim: 'x' }, { origin: t.url })).status, 404, 'the aim route is gone');
 });
 
 test('themes: global and per space', async () => {
@@ -58,11 +51,11 @@ test('themes: global and per space', async () => {
 });
 
 test('a POST from another origin gets 403, and changes nothing', async () => {
-  const before = (await t.get('/api/state')).spaces[0].aim;
-  const r = await post('/api/space/aim', { space: t.spaces[0].id, aim: 'pwned' }, { origin: 'https://evil.example' });
+  const before = (await t.get('/api/state')).spaces[0].theme;
+  const r = await post('/api/space/theme', { space: t.spaces[0].id, theme: 'pwned' }, { origin: 'https://evil.example' });
   assert.equal(r.status, 403);
-  assert.equal((await t.get('/api/state')).spaces[0].aim, before);
-  const own = await post('/api/space/aim', { space: t.spaces[0].id, aim: before }, { origin: t.url });
+  assert.equal((await t.get('/api/state')).spaces[0].theme, before);
+  const own = await post('/api/space/theme', { space: t.spaces[0].id, theme: before }, { origin: t.url });
   assert.equal(own.status, 200, 'the page\'s own origin is let through');
 });
 
@@ -91,7 +84,7 @@ test('/ is the new UI, and the first UI\'s routes are where they were', async ()
   assert.equal((await raw('/api/nope')).status, 404);
 });
 
-test('the /live socket sends the state on connect, and again after an aim change', async () => {
+test('the /live socket sends the state on connect, and again after a space theme change', async () => {
   const ws = new WebSocket(t.url.replace('http', 'ws') + '/live');
   const seen = [];
   const waiters = [];
@@ -111,10 +104,8 @@ test('the /live socket sends the state on connect, and again after an aim change
     const first = await until((m) => m.type === 'state');
     assert.equal(first.state.spaces.length, 2);
     assert.ok(seen.some((m) => m.type === 'terminals'), 'today\'s terminals message still comes first');
-    await t.api('/api/space/aim', { space: t.spaces[0].id, aim: 'Export 50k images in under 30 s', terminal: t.spaces[0].tabs[0].terminal });
-    const next = await until((m) => m.type === 'state' && m.state.spaces[0].aim === 'Export 50k images in under 30 s');
+    await t.api('/api/space/theme', { space: t.spaces[0].id, theme: 'solarized' });
+    const next = await until((m) => m.type === 'state' && m.state.spaces[0].theme === 'solarized');
     assert.ok(next.state.rev > first.state.rev);
-    const act = await until((m) => m.type === 'act');
-    assert.deepEqual(act.act, { kind: 'space.aim', space: t.spaces[0].id, by: t.spaces[0].tabs[0].terminal, aim: 'Export 50k images in under 30 s' });
   } finally { ws.close(); }
 });

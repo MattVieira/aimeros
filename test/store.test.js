@@ -19,11 +19,9 @@ test('reduce: theme, global and per space', () => {
   assert.equal(reduce(s, { op: 'space.theme', space: 's', theme: null }).spaces.s.theme, null);
 });
 
-test('reduce: the aim is one trimmed line of at most 200 chars, and "" clears it', () => {
-  let s = reduce(empty(), { op: 'space.aim', space: 's', aim: '  Export 50k images\n in under 30 s  ' });
-  assert.equal(s.spaces.s.aim, 'Export 50k images in under 30 s');
-  assert.equal(reduce(s, { op: 'space.aim', space: 's', aim: 'x'.repeat(500) }).spaces.s.aim.length, 200);
-  assert.equal(reduce(s, { op: 'space.aim', space: 's', aim: '' }).spaces.s.aim, '');
+test('reduce: an old space.aim line in the file changes nothing', () => {
+  const s = reduce(empty(), { op: 'space.theme', space: 's', theme: 'nord' });
+  assert.equal(reduce(s, { op: 'space.aim', space: 's', aim: 'ship it' }), s);
 });
 
 test('reduce: pane.open appends and activates, unless background', () => {
@@ -79,13 +77,14 @@ test('store: apply appends, emits, refuses a bad op; reopen gives the same state
   let changes = 0;
   store.on('change', () => changes++);
   store.apply({ op: 'theme', theme: 'dracula' });
-  store.apply({ op: 'space.aim', space: 's', aim: 'ship it' });
+  store.apply({ op: 'space.theme', space: 's', theme: 'nord' });
   store.apply({ op: 'pane.open', space: 's', pane: pane('a') });
   store.apply({ op: 'pane.open', space: 's', pane: pane('b', { kind: 'url', path: null, url: 'https://example.com' }) });
   store.apply({ op: 'pane.close', space: 's', id: 'a' });
   assert.equal(changes, 5);
   assert.throws(() => store.apply({ op: 'pane.explode', space: 's' }), (e) => e.status === 400);
-  assert.throws(() => store.apply({ op: 'space.aim', aim: 'no space' }), (e) => e.status === 400);
+  assert.throws(() => store.apply({ op: 'space.theme', theme: 'no space' }), (e) => e.status === 400);
+  assert.throws(() => store.apply({ op: 'space.aim', space: 's', aim: 'gone' }), (e) => e.status === 400);
   store.apply({ op: 'theme', theme: 'dracula' }); // no change: nothing written
   const lines = fs.readFileSync(path.join(dir, 'state.jsonl'), 'utf8').trim().split('\n');
   assert.equal(lines.length, 5);
@@ -98,7 +97,7 @@ test('store: open compacts a long file into one snapshot line and keeps the stat
   const dir = tmp();
   const file = path.join(dir, 'state.jsonl');
   const ops = [{ op: 'pane.open', space: 's', pane: pane('a') }, { op: 'pane.open', space: 's', pane: pane('b') }];
-  for (let i = 0; i < 2100; i++) ops.push({ op: 'space.aim', space: 's', aim: `aim ${i}` });
+  for (let i = 0; i < 2100; i++) ops.push({ op: 'space.theme', space: 's', theme: `t${i}` });
   fs.writeFileSync(file, ops.map((o) => JSON.stringify(o)).join('\n') + '\n');
   const store = open(dir);
   assert.deepEqual(store.state, fold(ops));

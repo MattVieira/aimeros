@@ -72,7 +72,7 @@ test('the title fallback order', () => {
 
 test('a conversation carries agent, status, says and cwd; a space carries aimeros\'s own state', () => {
   const ts = [term('t1', { labels: inSpace('spA', 'tb1'), status: { app: 'claude-code', state: 'blocked' }, status_ms: 7, foreground: { name: 'claude', argv: ['/usr/bin/claude'], cwd: '/w/a' } }), term('t2', { labels: inSpace('spA', 'tb2') })];
-  const state = { theme: 'nord', spaces: { spA: { aim: 'ship', theme: 'dracula', panes: [{ id: 'p1' }], active: 'p1' } } };
+  const state = { theme: 'nord', spaces: { spA: { theme: 'dracula', panes: [{ id: 'p1' }], active: 'p1' } } };
   const s = build({ doc, terminals: ts, state, says: [{ to: 't1' }, { to: 't1' }, { to: 't2' }] });
   assert.equal(s.theme, 'nord');
   assert.deepEqual(s.spaces[0].convs[0], {
@@ -80,8 +80,8 @@ test('a conversation carries agent, status, says and cwd; a space carries aimero
     state: 'live', status: 'blocked', status_ms: 7, says: 2, cwd: '/w/a', fg: 'claude',
   });
   assert.equal(s.spaces[0].convs[1].agent, null);
-  assert.deepEqual([s.spaces[0].aim, s.spaces[0].theme, s.spaces[0].active, s.spaces[0].panes], ['ship', 'dracula', 'p1', [{ id: 'p1' }]]);
-  assert.deepEqual([s.spaces[1].aim, s.spaces[1].theme, s.spaces[1].active, s.spaces[1].panes, s.spaces[1].tabs[0].terminal], ['', null, null, [], 't3']);
+  assert.deepEqual([s.spaces[0].theme, s.spaces[0].active, s.spaces[0].panes], ['dracula', 'p1', [{ id: 'p1' }]]);
+  assert.deepEqual([s.spaces[1].theme, s.spaces[1].active, s.spaces[1].panes, s.spaces[1].tabs[0].terminal], [null, null, [], 't3']);
 });
 
 test('a tab shows its first terminal block; a tab of mods has none', () => {

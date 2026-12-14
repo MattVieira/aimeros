@@ -1,4 +1,4 @@
-// The sidebar aim, the settings sheet and the theme table, in a real browser on a scratch core.
+// The settings sheet and the theme table, in a real browser on a scratch core.
 const test = require('node:test');
 const assert = require('node:assert');
 const { open, PHONE } = require('./harness');
@@ -19,16 +19,6 @@ const settings = async (scope) => {
   if (!(await page.locator('#settings').count())) await page.click('#settings-btn');
   await page.click(`#settings [data-scope="${scope}"]`);
 };
-
-test('an aim set through the API shows under its space in the sidebar without a reload; an empty one clears it', async () => {
-  await t.api('/api/space/aim', { space: t.spaces[0].id, aim: 'From an agent 🤖' });
-  await page.locator(`${row(0)} .as`, { hasText: 'From an agent 🤖' }).waitFor();
-  await reload();
-  assert.equal(await page.locator(`${row(0)} .as`).textContent(), 'From an agent 🤖');
-  await t.api('/api/space/aim', { space: t.spaces[0].id, aim: '' });
-  await page.waitForFunction((s) => !document.querySelector(s), `${row(0)} .as`);
-  assert.equal((await t.get('/api/state')).spaces[0].aim, '');
-});
 
 test('settings: Dracula globally recolours the window behind the sheet', async () => {
   await settings('global');

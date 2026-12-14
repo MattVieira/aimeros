@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// aimeros: panes, the aim line and `say`, from a terminal. The grammar and the output live in lib/cli.js;
+// aimeros: panes, spaces and `say`, from a terminal. The grammar and the output live in lib/cli.js;
 // this file fetches, prints and picks the exit code: 0 done, 1 the server refused, 2 a usage error.
 const fs = require('fs');
 const path = require('path');
