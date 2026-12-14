@@ -18,3 +18,4 @@ aimeros pane close plan.md                         # by id or by title; prints "
 - **`--title`** names the pane's handle. The default is the file name, or the URL's host and path.
 - **Two panes with the same title** make a title ambiguous: the error lists their ids, and you pick one by id.
 - **A site that refuses framing** shows as a card with an "Open in browser" link. For your own output, open the file.
+- **`aimeros pane open schedules`** opens the space's built-in Schedules pane (no file behind it; one per space). See [schedules.md](schedules.md).

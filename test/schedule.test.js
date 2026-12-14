@@ -124,3 +124,17 @@ test('scan: finds .sh and .md under .aimeros/schedules, skips the rest, re-reads
     assert.equal(again[0].paused, true);
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 });
+
+test('description: written, else the first comment (.sh) or the prompt\'s first line (.md)', () => {
+  assert.equal(S.parse('# description: Nightly backup of the photos\n# every: 03:00\nrsync\n', '.sh').description, 'Nightly backup of the photos');
+  assert.equal(S.parse('#!/bin/bash\n# Back up the photos to the NAS\n# every: 03:00\nrsync\n', '.sh').description, 'Back up the photos to the NAS');
+  assert.equal(S.parse('# every: 03:00\nrsync -a src dst\n', '.sh').description, 'rsync -a src dst', 'no comment: the first command');
+  assert.equal(S.parse('---\ndescription: "Triage the inbox"\nevery: 09:00\n---\nLong prompt.\n', '.md').description, 'Triage the inbox');
+  assert.equal(S.parse('---\nevery: 09:00\n---\n# Weekly digest\n\nWrite it.\n', '.md').description, 'Weekly digest');
+});
+
+test('a .sh body is the script without the shebang and the settings; other comments stay', () => {
+  const sh = S.parse('#!/bin/bash\n# every: 03:00\n# Back up the photos\n# usage: run nightly\n# timeout: 5m\nrsync a b\n# done\n', '.sh');
+  assert.equal(sh.body, '# Back up the photos\n# usage: run nightly\nrsync a b\n# done');
+  assert.equal(sh.timeout, 5 * 60e3);
+});

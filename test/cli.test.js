@@ -245,3 +245,8 @@ test('run fail: the reason as it comes, from the caller\'s terminal', () => {
   assert.deepStrictEqual(format('run.fail', { run: 'r1' }), { out: ['marked r1 failed'] });
   assert.deepStrictEqual(format('schedule.ls', { list: [] }), { out: [], note: 'no schedules' });
 });
+
+test('pane open schedules: the built-in pane goes as the bare word, not a path', () => {
+  assert.deepStrictEqual(parse(['pane', 'open', 'schedules'], T, '/w').body, { terminal: 't7', target: 'schedules' });
+  assert.strictEqual(parse(['pane', 'open', './schedules'], T, '/w').body.target, '/w/schedules');
+});

@@ -78,3 +78,56 @@
 #runview .vmsg pre { white-space: pre-wrap; font: 12px var(--mono); }
 #runview .vtool { font: 12px var(--mono); color: var(--fg-2); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; justify-self: start; }
 #runview .vev { font-size: 12px; color: var(--fg-3); text-align: center; }
+
+/* the built-in pane: one space's schedules as cards (mockup "A · Schedules pane") */
+.ptab .tn { color: var(--fg-3); flex: none; }
+#adder .builtin { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 12px; margin: 8px 6px 0; width: calc(100% - 12px); border-radius: 9px; border: 1px solid var(--line-2); font-size: 13.5px; text-align: left; color: var(--fg); }
+#adder .builtin:hover { background: var(--surface-3); }
+#adder .builtin svg { width: 16px; height: 16px; color: var(--brand); }
+#adder .builtin span { flex: 1; }
+#adder .builtin small { color: var(--fg-3); font-size: 12px; }
+#view .pane.schedules { background: var(--bg); }
+.sched-pane { padding: 18px 20px 40px; display: grid; gap: 10px; max-width: 900px; }
+.sched-pane .phead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+.sched-pane .phead .grow { min-width: 0; }
+.sched-pane h2 { margin: 0 0 2px; font-size: 16px; }
+.rb.pri { background: var(--acc); color: var(--acc-ink); }
+.rb.pri:hover { background: var(--acc); filter: brightness(1.08); }
+.sched-pane .none { color: var(--fg-3); font-size: 13px; padding: 8px 2px; }
+.snew { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--acc-line); border-radius: 14px; background: var(--surface); }
+.snew[hidden] { display: none; }
+.snew .sgrid { display: grid; grid-template-columns: 1fr 160px; gap: 10px; }
+.snew label { display: grid; gap: 4px; font-size: 12px; color: var(--fg-3); min-width: 0; }
+.snew .wide { grid-column: 1 / -1; }
+.snew :is(input, select, textarea) { width: 100%; min-width: 0; border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 10px; color: var(--fg); background: var(--bg); font: 14px var(--sans); }
+.snew textarea { font: 13px/1.5 var(--mono); resize: vertical; }
+.snew .racts { display: flex; gap: 6px; justify-content: flex-end; }
+.scard { border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); }
+.scard.bad { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.scard .shead { display: flex; align-items: center; gap: 10px; padding: 11px 12px; cursor: pointer; min-width: 0; }
+.scard .shead .grow { flex: 1; min-width: 0; }
+.scard .shead .rsq { flex: none; flex-wrap: nowrap; }
+.scard .sbody { display: grid; gap: 10px; padding: 0 12px 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.scard .racts { display: flex; gap: 6px; flex-wrap: wrap; }
+.scard .serr { color: var(--bad); font-size: 12.5px; }
+.prev { display: grid; gap: 6px; min-width: 0; }
+.prev .ph { display: flex; align-items: center; gap: 8px; }
+.prev .ph .rb { height: 26px; padding: 0 9px; font-size: 12px; }
+.prev .fold { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-2); font-size: 12.5px; font-weight: 600; }
+.prev .fold svg { width: 13px; height: 13px; }
+.prev > .lnk { justify-self: start; }
+.lnk { color: var(--acc); font-size: 12.5px; font-weight: 600; }
+.rd { font-size: 12.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prev pre { margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font: 12px/1.55 var(--mono); color: var(--fg-2); white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow: auto; }
+.scard .rl { font-size: 12px; color: var(--fg-3); }
+.rtab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rtab th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--fg-3); text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.rtab td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.rtab td.sum { white-space: normal; color: var(--fg-2); width: 100%; overflow-wrap: anywhere; }
+.rtab .lnk { color: var(--acc); font-size: 12.5px; font-weight: 600; }
+@media (max-width: 599px) {
+  .scard .shead { flex-wrap: wrap; }
+  .scard .shead .rsq { order: 5; width: 100%; padding-left: 38px; }
+  .rtab th:nth-child(3), .rtab td:nth-child(3) { display: none; }
+  .snew .sgrid { grid-template-columns: 1fr; }
+}

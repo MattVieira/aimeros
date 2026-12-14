@@ -27,6 +27,7 @@ export function mount(AM) {
   const bare = (url) => String(url || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
   // The path as the space sees it: its folder's name, then the way down from there.
   function source(p, sp) {
+    if (p.kind === 'schedules') { const f = `${base(sp && sp.folder)}/.aimeros/schedules`; return { text: f, html: esc(f) }; }
     if (p.kind === 'url') return { text: bare(p.url), html: esc(bare(p.url)) };
     const folder = String((sp && sp.folder) || '').replace(/\/+$/, '');
     if (folder && p.path.startsWith(folder + '/')) {
@@ -42,7 +43,7 @@ export function mount(AM) {
   // A site's own favicon. One that failed once is not asked for again.
   const noFav = new Set();
   const fav = (p) => { const u = urlOf(p); return u && !noFav.has(u.origin) ? `<img class="fav-img" src="${esc(u.origin)}/favicon.ico" data-origin="${esc(u.origin)}" alt="" referrerpolicy="no-referrer">` : ''; };
-  const paneIcon = (p) => (p.kind === 'url' ? fav(p) || icon('globe') : icon(p.kind === 'html' ? 'code' : p.kind === 'image' ? 'image' : 'file'));
+  const paneIcon = (p) => (p.kind === 'schedules' ? icon('clock') : p.kind === 'url' ? fav(p) || icon('globe') : icon(p.kind === 'html' ? 'code' : p.kind === 'image' ? 'image' : 'file'));
   const letter = (p) => { const u = urlOf(p); return ((u && u.host.replace(/^www\./, '')) || p.title || '?')[0].toUpperCase(); };
   // An <img> error does not bubble, so both listeners capture.
   function favFailed(e) {
@@ -65,7 +66,9 @@ export function mount(AM) {
     plus.hidden = !c;
     const html = c ? c.panes.map((p) => {
       const src = source(p, c.sp).text;
-      return `<div class="ptab ${p.id === c.active ? 'on' : ''}" data-pane="${esc(p.id)}" data-rid="${esc(p.id)}" data-rn role="tab" title="${esc(src)}"><span class="ti ${esc(p.kind)}">${paneIcon(p)}</span><span class="tt" data-rename="pane:${esc(p.id)}">${esc(p.title)}</span><button class="tx" data-close aria-label="Close pane">${icon('x')}</button></div>`;
+      // The built-in schedules pane counts what it lists: "Schedules · 4".
+      const n = p.kind === 'schedules' ? ((AM.state.schedules && AM.state.schedules.list) || []).filter((s) => s.space === c.sp.id).length : null;
+      return `<div class="ptab ${p.id === c.active ? 'on' : ''}" data-pane="${esc(p.id)}" data-rid="${esc(p.id)}" data-rn role="tab" title="${esc(src)}"><span class="ti ${esc(p.kind)}">${paneIcon(p)}</span><span class="tt" data-rename="pane:${esc(p.id)}">${esc(p.title)}</span>${n == null ? '' : `<span class="tn"> · ${n}</span>`}<button class="tx" data-close aria-label="Close pane">${icon('x')}</button></div>`;
     }).join('') : '';
     // A push that changes nothing here leaves the handles alone. The same state coming again is the gesture
     // engine asking for a redraw: a name or an order it left on screen has to go back to what the state says.
@@ -100,6 +103,7 @@ export function mount(AM) {
     if (shape === 'html') n.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups" src="${esc(fileUrl(p))}" title="${title}"></iframe>`;
     else if (shape === 'frame') n.innerHTML = `<iframe src="${esc(p.url)}" title="${title}" referrerpolicy="no-referrer"></iframe>`;
     else if (shape === 'card') n.innerHTML = card(p);
+    else if (shape === 'schedules') { n.innerHTML = ''; if (AM.schedulesPane) AM.schedulesPane(n); } // features/schedules.js draws it
     else showFile(n, p);
   }
   function make(p) {
@@ -117,7 +121,8 @@ export function mount(AM) {
     if (shape === 'html' || shape === 'frame') {
       const f = $('iframe', n);
       f.src = f.getAttribute('src');
-    } else if (shape !== 'card') showFile(n, p);
+    } else if (shape === 'schedules') fill(n, p);
+    else if (shape !== 'card') showFile(n, p);
   }
 
   const empty = document.createElement('div');
@@ -158,7 +163,8 @@ export function mount(AM) {
   let addrHtml = null;
   function drawAddr(c) {
     const p = c && c.panes.find((x) => x.id === c.active);
-    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-target aria-label="Point at something to reference it in the chat" title="Point at something to reference it in the chat">${icon('target')}</button><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
+    const html = p && p.kind === 'schedules' ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon('folder')}<span><bdi dir="ltr">${source(p, c.sp).html}</bdi></span><span class="live">live</span></div>`
+      : p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-target aria-label="Point at something to reference it in the chat" title="Point at something to reference it in the chat">${icon('target')}</button><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
     if (html !== addrHtml) addr.innerHTML = addrHtml = html;
   }
 
@@ -319,7 +325,8 @@ export function mount(AM) {
     const d = document.createElement('div');
     d.id = 'adder'; d.className = 'dyn';
     const name = base(sp.folder);
-    d.innerHTML = `<div class="urlrow"><label class="field">${icon('link')}<input id="addurl" placeholder="Paste a URL" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label><button class="go" id="addgo">Open</button></div>
+    const hasSched = sp.panes.some((p) => p.kind === 'schedules');
+    d.innerHTML = `<button class="builtin" data-builtin="schedules">${icon('clock')}<span>Schedules</span><small>${hasSched ? 'open' : 'this space'}</small></button><div class="urlrow"><label class="field">${icon('link')}<input id="addurl" placeholder="Paste a URL" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label><button class="go" id="addgo">Open</button></div>
       <div class="fhead"><span class="lab">${name ? `Files in ${esc(name)}` : 'Files'}</span><label class="field">${icon('search')}<input id="addq" placeholder="Filter" autocomplete="off" spellcheck="false"></label></div><div class="files"><div class="dir">Looking…</div></div>`;
     AM.ui.sheet(d, { clear: !isPhone() });
     const r = plus.getBoundingClientRect();
@@ -359,6 +366,7 @@ export function mount(AM) {
       openTarget(sp.id, u.href);
     };
     $('#addgo', d).onclick = go;
+    $('[data-builtin]', d).onclick = (e) => openTarget(sp.id, e.currentTarget.dataset.builtin);
     urlIn.onkeydown = (e) => { if (e.key === 'Enter') go(); };
     urlIn.onpaste = () => setTimeout(go, 0);
     // A file that is already open is switched to: the server answers an open of it with the pane it has.

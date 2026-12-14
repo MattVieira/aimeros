@@ -102,7 +102,7 @@ test('CLI: schedule ls, pause, resume, runs, run; pause writes the file', async 
   assert.match(fs.readFileSync(file, 'utf8'), /^#!\/bin\/bash\n# every: weekdays 09:00\n# paused: true\necho hello/);
   r = await cli(['schedule', 'ls']);
   assert.equal(r.code, 0);
-  assert.match(r.out.split('\n').find((l) => l.startsWith('ok ')), /^ok  📦 Export  Weekdays 09:00  paused  ok$/);
+  assert.match(r.out.split('\n').find((l) => l.startsWith('ok ')), /^ok  📦 Export  Weekdays 09:00  paused  ok  — echo hello from ok$/);
   assert.equal((await sched('ok')).next, null);
   r = await cli(['schedule', 'resume', 'ok']);
   assert.deepEqual([r.code, r.out], [0, `resumed ${file}`]);
@@ -140,4 +140,36 @@ test('writes refuse a foreign Origin; bad requests are 400 and 404', async () =>
   await assert.rejects(t.api('/api/schedule/pause', {}), (e) => e.status === 400);
   await assert.rejects(t.get('/api/schedule/output?run=nope'), (e) => e.status === 404);
   await assert.rejects(t.api('/api/run/fail', {}), (e) => e.status === 400);
+});
+
+test('POST /api/schedule/new writes the file in the space\'s folder, never over one, and the list has it with its description', async () => {
+  const r = await t.api('/api/schedule/new', { space: A.id, name: 'digest', kind: 'md', description: 'Weekly digest of "issues"', every: 'fridays 16:00', body: 'Summarise the week.\r\nKeep it short.' });
+  assert.equal(r.file, path.join(t.folder, DIR, 'digest.md'));
+  assert.equal(fs.readFileSync(r.file, 'utf8'), "---\ndescription: \"Weekly digest of 'issues'\"\nevery: \"fridays 16:00\"\n---\nSummarise the week.\nKeep it short.\n");
+  const d = await sched('digest');
+  assert.deepEqual([d.kind, d.space, d.description, d.when, d.preview], ['claude', A.id, "Weekly digest of 'issues'", 'Fridays 16:00', 'Summarise the week.\nKeep it short.']);
+  const sh = await t.api('/api/schedule/new', { space: A.id, name: 'tidy', kind: 'sh', every: 'every 6h', body: 'rm -f tmp/*.log' });
+  assert.equal(fs.readFileSync(sh.file, 'utf8'), '#!/bin/bash\n# every: every 6h\nrm -f tmp/*.log\n');
+  assert.equal((await sched('tidy')).description, 'rm -f tmp/*.log', 'no description: the first command');
+  await assert.rejects(t.api('/api/schedule/new', { space: A.id, name: 'tidy', kind: 'sh', every: '09:00', body: 'x' }), (e) => e.status === 409);
+  for (const bad of [{ name: '../x' }, { name: '' }, { kind: 'py' }, { every: 'sometimes' }, { body: '  ' }]) {
+    await assert.rejects(t.api('/api/schedule/new', { space: A.id, name: 'ok2', kind: 'sh', every: '09:00', body: 'x', ...bad }), (e) => e.status === 400, JSON.stringify(bad));
+  }
+  assert.equal(fs.existsSync(path.join(t.folder, DIR, 'ok2.sh')), false);
+  const f = await fetch(t.url + '/api/schedule/new', { method: 'POST', headers: { origin: 'http://evil.example', 'content-type': 'application/json' }, body: JSON.stringify({ space: A.id, name: 'evil', kind: 'sh', every: '09:00', body: 'x' }) });
+  assert.equal(f.status, 403);
+  assert.equal(fs.existsSync(path.join(t.folder, DIR, 'evil.sh')), false);
+});
+
+test('the schedules pane: a built-in pane kind with no file, one per space, opened by the API and the CLI', async () => {
+  const r = await t.api('/api/pane/open', { space: A.id, target: 'schedules' });
+  assert.equal(r.existed, false);
+  const pane = (await t.get(`/api/pane/list?space=${A.id}`)).panes.find((p) => p.id === r.id);
+  assert.deepEqual([pane.kind, pane.title, pane.path, pane.url], ['schedules', 'Schedules', null, null]);
+  const again = await cli(['pane', 'open', 'schedules', '--space', A.id]);
+  assert.deepEqual([again.code, again.out], [0, r.id], 'the same pane again');
+  assert.match((await cli(['pane', 'list', '--space', A.id])).out, new RegExp(`${r.id}  schedules  Schedules  \\(built in\\)`));
+  const raw = await fetch(`${t.url}/pane/${r.id}/raw`);
+  assert.equal(raw.status, 404, 'nothing to serve');
+  await t.api('/api/pane/close', { space: A.id, pane: r.id });
 });

@@ -15,7 +15,7 @@ test.before(async () => {
   S0 = t.spaces[0].id;
   const dir = path.join(t.folder, DIR);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'nightly.sh'), '# every: weekdays 09:00, 13:00\necho building\nsleep 1\necho all green\n');
+  fs.writeFileSync(path.join(dir, 'nightly.sh'), '# description: Build and test the app\n# every: weekdays 09:00, 13:00\necho building\nsleep 1\necho all green\n' + Array.from({ length: 12 }, (_, i) => `true # step ${i + 1}`).join('\n') + '\n');
   fs.writeFileSync(path.join(dir, 'broken.sh'), '# every: every 2h\necho cannot reach the database\nexit 2\n');
 });
 test.after(async () => { if (t) await t.stop(); });
@@ -33,6 +33,15 @@ test('the sheet lists the space\'s schedules with when and next', async () => {
   await page.waitForSelector(row('nightly'));
   assert.match(await page.locator(`${row('nightly')} .rw`).textContent(), /Export · Weekdays 09:00, 13:00 · next /);
   assert.equal(await page.locator(`${row('broken')} .rsq .sq`).count(), 0, 'no runs yet');
+  assert.equal(await page.locator(`${row('nightly')} .rd`).textContent(), 'Build and test the app');
+  assert.equal(await page.locator(`${row('broken')} .rd`).textContent(), 'echo cannot reach the database', 'no description: the first command');
+  // The script, folded; open it, 12 lines then Show all.
+  assert.equal(await page.locator(`${row('nightly')} .prev pre`).count(), 0);
+  await page.click(`${row('nightly')} [data-fold]`);
+  assert.equal((await page.locator(`${row('nightly')} .prev pre`).textContent()).split('\n').length, 12);
+  await page.click(`${row('nightly')} [data-all]`);
+  assert.match(await page.locator(`${row('nightly')} .prev pre`).textContent(), /echo building[\s\S]*true # step 12$/);
+  assert.doesNotMatch(await page.locator(`${row('nightly')} .prev pre`).textContent(), /# every:/);
   await page.click('#schedules [data-dismiss]');
 });
 
@@ -106,5 +115,53 @@ test('a schedule whose space is gone shows as "no space" and cannot run', async 
   assert.equal(await page.locator(`${row('digest')} [data-act="run"]`).isDisabled(), true);
   assert.equal(await page.locator('#schedules .srow').last().locator('.rn').textContent(), 'digest', 'orphans last');
   await page.click('#schedules [data-dismiss]');
+  assert.deepEqual(t.errors, []);
+});
+
+test('the schedules pane: opened from the adder, a card per schedule; a card opens to Run now, and the run lands in its table', async () => {
+  await page.click('#panestrip [data-add]');
+  await page.click('#adder [data-builtin="schedules"]');
+  const pane = '#view .pane.schedules.on';
+  await page.waitForSelector(`${pane} .scard`);
+  assert.match(await page.locator('#panestrip .ptab.on').textContent(), /^Schedules · 2$/);
+  assert.equal(await page.locator(`${pane} h2`).textContent(), 'Schedules in Export');
+  const card = (name) => `${pane} .scard:has(.rn:text-is("${name}"))`;
+  assert.deepEqual((await page.locator(`${pane} .scard .rn`).allTextContents()).sort(), ['broken', 'nightly']);
+  assert.equal(await page.locator(`${card('nightly')} .rd`).textContent(), 'Build and test the app');
+  assert.match(await page.locator(`${card('nightly')} .rpill`).textContent(), /Succeeded/);
+  assert.match(await page.locator(`${card('broken')} .rpill`).textContent(), /Failed/);
+
+  await page.click(`${card('nightly')} [data-toggle]`);
+  await page.waitForSelector(`${card('nightly')} .sbody .rtab`);
+  assert.equal(await page.locator(`${card('nightly')} .prev pre`).count(), 1, 'the pane shows the script open');
+  const before = await page.locator(`${card('nightly')} .rtab tbody tr`).count();
+  await page.click(`${card('nightly')} .sbody [data-act="run"]`);
+  await page.waitForSelector(`${card('nightly')} .rtab tbody tr:first-child .rpill.run`);
+  assert.equal(await page.locator(`${card('nightly')} .rtab tbody tr`).count(), before + 1);
+  await page.waitForSelector(`${card('nightly')} .rtab tbody tr:first-child .rpill.ok`, { timeout: 15000 });
+  await page.waitForFunction(() => !document.querySelector('.htab[data-run]')); // its tab has closed: Open run shows the kept output
+  await page.click(`${card('nightly')} .rtab tbody tr:first-child [data-run]`);
+  await page.waitForSelector('#runview .vout');
+  await page.click('#runview [data-dismiss]');
+});
+
+test('New schedule in the pane writes the file; the card shows up with its description', async () => {
+  const pane = '#view .pane.schedules.on';
+  await page.click(`${pane} [data-new]`);
+  const f = `${pane} .snew`;
+  await page.fill(`${f} [name=name]`, 'digest');
+  await page.selectOption(`${f} [name=kind]`, 'md');
+  await page.fill(`${f} [name=description]`, 'Weekly digest for the team');
+  await page.fill(`${f} [name=every]`, 'fridays 16:00');
+  await page.fill(`${f} [name=body]`, 'Summarise the week in notes/digest.md.');
+  await page.click(`${f} button.pri`);
+  await page.waitForSelector(`${pane} .scard.open:has(.rn:text-is("digest"))`);
+  assert.equal(await page.locator(`${pane} .scard:has(.rn:text-is("digest")) .rd`).textContent(), 'Weekly digest for the team');
+  assert.equal(await page.locator(f).isHidden(), true);
+  assert.match(fs.readFileSync(path.join(t.folder, DIR, 'digest.md'), 'utf8'), /^---\ndescription: "Weekly digest for the team"\nevery: "fridays 16:00"\n---\nSummarise/);
+  assert.match(await page.locator('#panestrip .ptab.on').textContent(), /Schedules · 3/);
+  // Edit opens the file as a pane.
+  await page.click(`${pane} .scard:has(.rn:text-is("digest")) [data-act="edit"]`);
+  await page.waitForSelector('#panestrip .ptab.on:has-text("digest.md")');
   assert.deepEqual(t.errors, []);
 });

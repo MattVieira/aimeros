@@ -1,6 +1,7 @@
 // Schedules (docs/spec/contracts.md, "Schedules"): the header over a run's tab, the sheet that lists every
 // schedule across spaces, and the viewer for a past run. The state's `schedules` is all it reads.
-// tabs.js and sidebar.js import runOf/runDot to draw a run's tab with a clock.
+// tabs.js and sidebar.js import runOf/runDot to draw a run's tab with a clock. The built-in `schedules` pane
+// (one space's schedules, as cards) is drawn here too: panes.js calls AM.schedulesPane(node) to fill it.
 
 const FAILED = ['fail', 'timeout'];
 const lists = (st) => (st && st.schedules && st.schedules.list) || [];
@@ -36,17 +37,38 @@ function rel(ms) {
 }
 const took = (r) => { if (!r.ended) return ''; const s = Math.round((r.ended - r.started) / 1000); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`; };
 const RESULT = { ok: 'OK', fail: 'Failed', timeout: 'Timed out', skipped: 'Skipped', running: 'Running' };
+const CARD_RESULT = { ...RESULT, ok: 'Succeeded', paused: 'Paused' };
 const ansi = (s) => String(s || '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
 
 export function mount(AM) {
   const { esc, icon } = AM.ui;
   const $ = (s) => document.querySelector(s);
 
-  const squares = (s, sel) => s.runs.map((r) => `<button class="sq ${sqClass(r)} ${r.id === sel ? 'sel' : ''}" data-run="${esc(r.id)}" data-sched="${esc(s.id)}" title="${esc(`${stamp(r.started)} · ${RESULT[r.result] || r.result}${r.summary ? ` · ${r.summary}` : ''}`)}"></button>`).join('');
+  const squares = (s, sel, n = 30) => s.runs.slice(-n).map((r) => `<button class="sq ${sqClass(r)} ${r.id === sel ? 'sel' : ''}" data-run="${esc(r.id)}" data-sched="${esc(s.id)}" title="${esc(`${stamp(r.started)} · ${RESULT[r.result] || r.result}${r.summary ? ` · ${r.summary}` : ''}`)}"></button>`).join('');
   const whenLine = (s) => [s.when || s.every, s.error ? `error: ${s.error}` : s.orphan ? 'no space: paused' : s.paused ? 'paused' : s.running ? 'running now' : s.next ? `next ${rel(s.next)}` : ''].filter(Boolean).join(' · ');
   const pill = (r) => (r ? `<span class="rpill ${sqClass(r)}">${RESULT[r.result] || r.result}</span>` : '');
   const kindIcon = (s) => `<span class="aicon ${s.kind === 'claude' ? 'claude' : 'clock'}">${icon(s.kind === 'claude' ? 'agent' : 'clock')}</span>`;
   const acts = (s) => `<button class="rb" data-act="run" ${s.orphan || s.running || s.error ? 'disabled' : ''}>${icon('play')}Run now</button><button class="rb" data-act="${s.paused ? 'resume' : 'pause'}" ${s.orphan ? 'disabled' : ''}>${icon(s.paused ? 'play' : 'pause')}${s.paused ? 'Resume' : 'Pause'}</button>`;
+
+  // The file's body, the commands or the prompt: first 12 lines, then "Show all". In the sheet it starts folded.
+  // Keys are `<where>:<schedule id>`, so the sheet and the pane fold on their own.
+  const LINES = 12;
+  const shown = new Set(), whole = new Set();
+  function preview(s, where) {
+    const key = `${where}:${s.id}`, on = where === 'pane' ? !shown.has(key) : shown.has(key); // the pane's starts open
+    const lines = String(s.preview || '').split('\n'), all = whole.has(key) || lines.length <= LINES;
+    const what = s.kind === 'claude' ? 'Prompt' : 'Script';
+    return `<div class="prev ${on ? 'on' : ''}" data-id="${esc(s.id)}"><div class="ph"><button class="lnk fold" data-fold="${esc(key)}" aria-expanded="${on}">${icon(on ? 'chevdown' : 'chev')}${what}<span class="rl"> · ${lines.length} line${lines.length > 1 ? 's' : ''}</span></button><span class="grow"></span><button class="rb" data-act="edit" ${s.space ? '' : 'disabled'}>${icon('edit')}Edit</button></div>
+      ${on ? `<pre>${esc((all ? lines : lines.slice(0, LINES)).join('\n')) || '(empty)'}</pre>${all ? '' : `<button class="lnk" data-all="${esc(key)}">Show all ${lines.length} lines</button>`}` : ''}</div>`;
+  }
+  function onPreview(e) {
+    const f = e.target.closest('[data-fold]'), a = e.target.closest('[data-all]');
+    if (f) { shown.has(f.dataset.fold) ? shown.delete(f.dataset.fold) : shown.add(f.dataset.fold); }
+    else if (a) whole.add(a.dataset.all);
+    else return false;
+    renderSheet(); drawPanes();
+    return true;
+  }
 
   // ---- actions, shared by the header and the sheet ----
   let after = null; // a run's terminal to select once a state carries it
@@ -96,7 +118,7 @@ export function mount(AM) {
     head.hidden = !found;
     if (!found) { headSig = ''; return; }
     const { sched: s, run } = found;
-    const html = `<div class="rh" data-id="${esc(s.id)}">${kindIcon(s)}<div class="grow"><div class="rn">${esc(s.name)} ${pill(run)}</div><div class="rw">${esc(whenLine(s))}</div></div>
+    const html = `<div class="rh" data-id="${esc(s.id)}">${kindIcon(s)}<div class="grow"><div class="rn">${esc(s.name)} ${pill(run)}</div>${s.description ? `<div class="rd">${esc(s.description)}</div>` : ''}<div class="rw">${esc(whenLine(s))}</div></div>
       <div class="racts">${acts(s)}<button class="rb" data-act="edit" ${s.space ? '' : 'disabled'}>${icon('edit')}Edit</button></div></div>
       <div class="rsq" data-id="${esc(s.id)}"><span class="rl">Runs</span>${squares(s, run.id)}</div>
       ${run.summary && run.result !== 'running' ? `<div class="rsum">${esc(run.summary)}</div>` : ''}`;
@@ -112,16 +134,17 @@ export function mount(AM) {
     const top = sheet.querySelector('.mb') ? sheet.querySelector('.mb').scrollTop : 0;
     sheet.innerHTML = `<div class="grab"></div><div class="mh"><span class="grow">Schedules</span><button class="ib sm" data-dismiss aria-label="Close">${icon('x')}</button></div>
       <div class="mb">${all.length ? all.map((s) => `<div class="srow ${order(s) === 0 ? 'bad' : ''} ${s.orphan ? 'orphan' : ''}" data-id="${esc(s.id)}">
-        <div class="sl">${kindIcon(s)}<div class="grow"><div class="rn">${esc(s.name)}</div><div class="rw"><span class="spc">${s.orphan ? 'no space' : esc(AM.ui.label(s.spaceName) || s.spaceName)}</span> · ${esc(whenLine(s))}</div></div>${pill(s.running ? { result: 'running' } : s.last)}</div>
+        <div class="sl">${kindIcon(s)}<div class="grow"><div class="rn">${esc(s.name)}</div>${s.description ? `<div class="rd">${esc(s.description)}</div>` : ''}<div class="rw"><span class="spc">${s.orphan ? 'no space' : esc(AM.ui.label(s.spaceName) || s.spaceName)}</span> · ${esc(whenLine(s))}</div></div>${pill(s.running ? { result: 'running' } : s.last)}</div>
         ${s.last && s.last.summary ? `<div class="rsum">${esc(s.last.summary)}</div>` : ''}
         <div class="rsq">${squares(s) || '<span class="rl">No runs yet</span>'}</div>
+        ${preview(s, 'sheet')}
         <div class="racts">${acts(s)}</div></div>`).join('') : `<div class="none">No schedules yet. Put a <code>.sh</code> or <code>.md</code> in a space's <code>.aimeros/schedules/</code> folder.</div>`}</div>`;
     sheet.querySelector('.mb').scrollTop = top;
   }
   AM.on('schedules.open', () => {
     sheet = document.createElement('div');
     sheet.id = 'schedules'; sheet.className = 'msheet dyn';
-    sheet.onclick = (e) => { if (e.target.closest('[data-dismiss]')) return AM.ui.closeOverlays(); onClick(e); };
+    sheet.onclick = (e) => { if (e.target.closest('[data-dismiss]')) return AM.ui.closeOverlays(); if (!onPreview(e)) onClick(e); };
     AM.ui.sheet(sheet, { clear: true });
     renderSheet();
     // Seen: the failures stop counting on the badge. The GET rescans the folders, so a file just written shows.
@@ -147,9 +170,71 @@ export function mount(AM) {
     el.querySelector('.mb').innerHTML = meta + body;
   }
 
-  AM.on('state', () => { selectWhenThere(); renderHead(); renderSheet(); });
+  // ---- the pane: one space's schedules as cards; a click opens one ----
+  const open = new Set(); // schedule ids whose card is open
+  const spaceOfPane = (id) => AM.state.spaces.find((s) => s.panes.some((p) => p.id === id)) || null;
+  const cardPill = (s) => {
+    const k = s.paused ? 'paused' : s.running ? 'running' : s.last ? s.last.result : null;
+    return k ? `<span class="rpill ${k === 'paused' ? 'skip' : sqClass({ result: k })}">${CARD_RESULT[k] || k}</span>` : '<span class="rpill skip">No runs</span>';
+  };
+  function scard(s) {
+    const on = open.has(s.id);
+    const rows = s.runs.slice().reverse().slice(0, 10).map((r) => `<tr><td>${esc(stamp(r.started))}</td><td>${pill(r)}</td><td>${esc(took(r))}</td><td class="sum">${esc(r.summary || '')}</td><td><button class="lnk" data-run="${esc(r.id)}" data-sched="${esc(s.id)}">Open run</button></td></tr>`).join('');
+    return `<div class="scard ${on ? 'open' : ''} ${s.last && FAILED.includes(s.last.result) ? 'bad' : ''}" data-id="${esc(s.id)}">
+      <div class="shead" data-toggle role="button" tabindex="0" aria-expanded="${on}">${kindIcon(s)}<div class="grow"><div class="rn">${esc(s.name)}</div>${s.description ? `<div class="rd">${esc(s.description)}</div>` : ''}<div class="rw">${esc(whenLine(s))}</div></div><div class="rsq">${squares(s, null, 14)}</div>${cardPill(s)}</div>
+      ${on ? `<div class="sbody"><div class="racts">${acts(s)}</div>
+        ${s.error ? `<div class="serr">${esc(s.error)}</div>` : ''}
+        ${preview(s, 'pane')}
+        ${rows ? `<table class="rtab"><thead><tr><th>Run</th><th>Result</th><th>Took</th><th>Summary</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="rl">No runs yet.</div>'}</div>` : ''}</div>`;
+  }
+  function drawPane(n) {
+    const sp = spaceOfPane(n.dataset.pane);
+    if (!sp) return;
+    if (!n.querySelector('.sched-pane')) {
+      n.innerHTML = `<div class="sched-pane"><div class="phead"><div class="grow"><h2></h2><div class="rw">They run in this space's folder, as a new tab each time.</div></div><button class="rb pri" data-new>${icon('plus')}New schedule</button></div>
+        <form class="snew" hidden autocomplete="off"><div class="sgrid"><label><span>Name</span><input name="name" placeholder="nightly-backup" spellcheck="false" autocapitalize="off"></label>
+        <label><span>Type</span><select name="kind"><option value="sh">Shell script</option><option value="md">Claude prompt</option></select></label>
+        <label class="wide"><span>Description</span><input name="description" placeholder="One line: what it does and why" maxlength="160"></label>
+        <label class="wide"><span>Every</span><input name="every" placeholder="weekdays 09:00 · every 2h · 0 9 * * 1-5" spellcheck="false" autocapitalize="off"></label>
+        <label class="wide"><span data-bodylabel>Command</span><textarea name="body" rows="4" spellcheck="false" placeholder="./scripts/backup.sh"></textarea></label></div>
+        <div class="racts"><button type="button" class="rb" data-cancel>Cancel</button><button class="rb pri">Create</button></div></form><div class="slist"></div></div>`;
+      const f = n.querySelector('.snew');
+      f.kind.onchange = () => { const md = f.kind.value === 'md'; f.querySelector('[data-bodylabel]').textContent = md ? 'Prompt' : 'Command'; f.body.placeholder = md ? 'Read the open issues and summarise them in notes/issues.md.' : './scripts/backup.sh'; };
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const go = f.querySelector('.pri'); go.disabled = true;
+        const made = await AM.api('/api/schedule/new', { space: spaceOfPane(n.dataset.pane).id, name: f.name.value, description: f.description.value, kind: f.kind.value, every: f.every.value, body: f.body.value }).catch(() => null);
+        go.disabled = false;
+        if (!made) return;
+        open.add(made.schedule);
+        f.reset(); f.kind.onchange(); f.hidden = true;
+        AM.ui.toast('Schedule created');
+      };
+    }
+    n.querySelector('h2').textContent = `Schedules in ${AM.ui.label(sp.name) || sp.name}`;
+    const mine = lists(AM.state).filter((s) => s.space === sp.id);
+    const html = mine.length ? mine.map(scard).join('') : `<div class="none">No schedules in this space yet. Make one with New schedule, or put a <code>.sh</code> or <code>.md</code> in <code>.aimeros/schedules/</code>.</div>`;
+    const list = n.querySelector('.slist');
+    if (list.dataset.sig !== html) { list.dataset.sig = html; list.innerHTML = html; }
+  }
+  const drawPanes = () => document.querySelectorAll('#view .pane.schedules').forEach(drawPane);
+  AM.schedulesPane = drawPane;
+  const viewEl = $('#view');
+  viewEl.addEventListener('click', (e) => {
+    const n = e.target.closest('.pane.schedules');
+    if (!n) return;
+    if (e.target.closest('[data-new]')) { const f = n.querySelector('.snew'); f.hidden = !f.hidden; if (!f.hidden) f.name.focus(); return; }
+    if (e.target.closest('[data-cancel]')) { n.querySelector('.snew').hidden = true; return; }
+    if (onPreview(e) || onClick(e)) return;
+    const h = e.target.closest('[data-toggle]');
+    if (h) { const id = h.closest('[data-id]').dataset.id; open.has(id) ? open.delete(id) : open.add(id); drawPane(n); }
+  });
+  viewEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pane.schedules [data-toggle]')) { e.preventDefault(); e.target.click(); } });
+  drawPanes(); // a pane panes.js drew before this module mounted
+
+  AM.on('state', () => { selectWhenThere(); renderHead(); renderSheet(); drawPanes(); });
   AM.on('select', renderHead);
   // "next in 2 h" moves on its own.
-  setInterval(() => { headSig = ''; renderHead(); }, 60e3);
+  setInterval(() => { headSig = ''; renderHead(); drawPanes(); }, 60e3);
   renderHead();
 }
