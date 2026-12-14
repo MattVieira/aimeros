@@ -12,6 +12,7 @@ export function mount(AM) {
   // ---------- what to show ----------
   // `local` is what a click just asked for. It is drawn at once and dropped when the next state arrives.
   let local = null;
+  let picking = null; // the target picker, while it is on: { id, stop }
   function cur() {
     const sp = AM.space();
     if (!sp) return null;
@@ -157,13 +158,14 @@ export function mount(AM) {
   let addrHtml = null;
   function drawAddr(c) {
     const p = c && c.panes.find((x) => x.id === c.active);
-    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
+    const html = p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-target aria-label="Point at something to reference it in the chat" title="Point at something to reference it in the chat">${icon('target')}</button><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
     if (html !== addrHtml) addr.innerHTML = addrHtml = html;
   }
 
   function render() {
     if (!AM.state) return;
     const c = cur();
+    if (picking && (!c || c.active !== picking.id)) stopPick();
     drawStrip(c);
     drawView(c);
     drawAddr(c);
@@ -193,7 +195,106 @@ export function mount(AM) {
     if (e.target.closest('[data-close]')) return closePane(tab.dataset.pane);
     switchTo(tab.dataset.pane);
   });
-  addr.addEventListener('click', (e) => { const b = e.target.closest('[data-reload]'); if (b) reload(b.dataset.reload); });
+  addr.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-reload]');
+    if (b) reload(b.dataset.reload);
+    if (e.target.closest('[data-target]')) (picking ? stopPick() : startPick());
+  });
+
+  // ---------- the target: point at a thing in the pane, and a reference to it lands in the chat's tray ----------
+  // What aimeros draws itself (markdown, code, tables, images, PDF) is picked here. An html pane is a sandbox
+  // aimeros cannot see into: its page carries pick-in.js and posts back what was clicked. A site in a frame
+  // shows nothing to anyone, so the reference is the page itself.
+  const P = () => window.aimerosPick;
+  // Only plain strings of a sane size come back from a page.
+  const clean = (r) => { const o = {}; for (const k of ['kind', 'at', 'text', 'id']) if (r && typeof r[k] === 'string' && r[k]) o[k] = r[k].slice(0, 300); return o; };
+  function stopPick() {
+    if (!picking) return;
+    const p = picking; picking = null;
+    p.stop();
+    document.body.classList.remove('picking');
+  }
+  // The line of a source file under a point: its number, its text, and a range to outline.
+  function lineAt(code, x, y) {
+    let node, off;
+    if (document.caretPositionFromPoint) { const c = document.caretPositionFromPoint(x, y); if (c) { node = c.offsetNode; off = c.offset; } }
+    else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }
+    if (!node || !code.contains(node)) return null;
+    const r = document.createRange(); r.setStart(code, 0); r.setEnd(node, off);
+    const before = r.toString(), all = code.textContent;
+    const start = before.lastIndexOf('\n') + 1;
+    let end = all.indexOf('\n', start); if (end < 0) end = all.length;
+    const range = document.createRange(), walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    let pos = 0, set = false;
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      const len = t.length;
+      if (!set && pos + len >= start) { range.setStart(t, start - pos); set = true; }
+      if (set && pos + len >= end) { range.setEnd(t, end - pos); break; }
+      pos += len;
+    }
+    return { line: before.split('\n').length, text: all.slice(start, end), range };
+  }
+  // What a point in a pane aimeros drew refers to: { box (anything with a rect), ref }.
+  function pointAt(n, p, e) {
+    const el = e.target;
+    if (!(el instanceof Element) || !n.contains(el) || el.closest('.tools')) return null;
+    if (el.tagName === 'CANVAS' && n.dataset.page) return { box: el, ref: { kind: 'page', page: n.dataset.page } };
+    const code = el.closest('pre.txt code') || (el.matches('pre.txt') && el.querySelector('code'));
+    if (code) { const l = lineAt(code, e.clientX, e.clientY); return l && { box: l.range, ref: { kind: 'line', line: String(l.line), text: P().squash(l.text) } }; }
+    const tr = el.closest('table tr');
+    if (tr && !el.closest('.doc')) return { box: tr, ref: { kind: 'row', line: String(tr.rowIndex + 1), text: P().squash([...tr.cells].map((c) => c.textContent).join(' | ')) } };
+    if (p.kind === 'image' && el.tagName === 'IMG') return { box: el, ref: { kind: 'image' } };
+    const root = el.closest('.doc') || n;
+    if (el === root) return null;
+    const d = P().describe(el, root);
+    return { box: d.el, ref: { kind: d.kind, at: d.at, text: d.text, id: d.id } };
+  }
+  function startPick() {
+    const c = cur(), p = c && c.panes.find((x) => x.id === c.active), n = p && nodes.get(p.id);
+    if (!n) return;
+    const done = (ref) => {
+      stopPick();
+      AM.emit('pane.ref', { pane: p.title, src: p.kind === 'url' ? p.url : p.path, ...ref });
+      if (isPhone()) AM.phone('chat');
+    };
+    const key = (e) => { if (e.key === 'Escape') stopPick(); };
+    let stop;
+    if (n.dataset.shape === 'html') {
+      const f = $('iframe', n);
+      const msg = (e) => {
+        if (e.source !== f.contentWindow || !e.data) return;
+        if (e.data.aimeros === 'picked') done(clean(e.data.ref));
+        else if (e.data.aimeros === 'pick-cancel') stopPick();
+      };
+      addEventListener('message', msg);
+      f.contentWindow.postMessage({ aimeros: 'pick', on: true }, '*');
+      stop = () => { removeEventListener('message', msg); f.contentWindow && f.contentWindow.postMessage({ aimeros: 'pick', on: false }, '*'); };
+    } else if (n.dataset.shape === 'frame' || n.dataset.shape === 'card') {
+      const veil = document.createElement('button');
+      veil.className = 'pickveil';
+      veil.innerHTML = `<span>${icon('target')}Reference this page</span>`;
+      veil.onclick = () => done({ kind: 'page' });
+      n.appendChild(veil);
+      stop = () => veil.remove();
+    } else {
+      const box = P().boxer(document);
+      const over = (e) => { const h = pointAt(n, p, e); if (h) box.show(h.box); else box.hide(); };
+      const click = (e) => { e.preventDefault(); e.stopPropagation(); const h = pointAt(n, p, e); if (h) done(h.ref); };
+      const swallow = (e) => { e.preventDefault(); e.stopPropagation(); };
+      n.addEventListener('pointermove', over, true);
+      n.addEventListener('click', click, true);
+      for (const t of ['pointerdown', 'mousedown']) n.addEventListener(t, swallow, true);
+      stop = () => {
+        box.hide();
+        n.removeEventListener('pointermove', over, true);
+        n.removeEventListener('click', click, true);
+        for (const t of ['pointerdown', 'mousedown']) n.removeEventListener(t, swallow, true);
+      };
+    }
+    addEventListener('keydown', key, true);
+    picking = { id: p.id, stop: () => { stop(); removeEventListener('keydown', key, true); } };
+    document.body.classList.add('picking');
+  }
   view.addEventListener('click', (e) => {
     if (e.target.closest('[data-add]')) return openAdder();
     const link = e.target.closest('.doc a[data-markdown]');

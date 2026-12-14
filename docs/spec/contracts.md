@@ -405,6 +405,7 @@ What the shell decided, and what the captain changed while it was being built. L
 - **A feature that redraws its slot from the state checks `AM.ui.busy(slot)` first** and returns when it is true: a name is being typed or an item dragged in there, and a redraw would take the field away. The engine emits `state` when the gesture ends.
 - `AM.ui.rename.start(el)` starts an edit from code ("Add an aim").
 - The sidebar marks up: `.spblk[data-rid=<space>]` in `#tree[data-reorder="spaces"]`, `.sprow[data-space]` with `.at[data-rename="space:<id>"]`, `.crow[data-conv][data-depth]` with `.ct[data-rename="conv:<address>"]`. Each `.sprow` carries `.minis`: one read-only `.aicon.mini` per tab (`on` for the selected one, an `.sd` dot only when `working`, `blocked` or `error`). Under the current space, `.crow` rows list only families: a tab with children, and its descendants. A lone tab is picked in the tab strip. On the desk `#side-fold` toggles `body.sidefold`, a 60 px rail of space tiles, kept in `localStorage` under `aimeros.sidefold`.
+- The target picker: `#addr [data-target]` toggles `body.picking`. A pick emits `AM.on('pane.ref', {pane, src, at, kind, text, line?, page?, id?})`, which the chat puts in `#atts` as `.att.ref` and sends as one `<pane-ref …>text</pane-ref>` line per ref. An html pane's page gets `<script src="/assets/pick-in.js">` from the server and answers `postMessage({aimeros:'pick', on})` with `{aimeros:'picked', ref}`. `liftFiles` lifts the lines back into `item.refs`.
 
 **Tests**
 

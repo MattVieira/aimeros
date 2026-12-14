@@ -12,4 +12,6 @@ The user watches your terminal in a space with conversations and shared panes. R
 - **Show a file, page or live status** with `aimeros pane open <path-or-url>`. Read [panes.md](panes.md) for placement, switching and closing.
 - **Highlight a decision, result or blocker** with `aimeros say "…"`. Keep it to one or two sentences.
 
+A message can end with `<pane-ref pane="…" src="…" at="…" kind="…" line="…">snippet</pane-ref>` lines. Each is something the user pointed at in a pane: `src` is the file or URL, `at` the headings above it, `line` or `page` where it applies, and the text is what it says. Treat it as "this, here" and open `src` if you need more.
+
 Run `aimeros --skill` for the manual or `aimeros --help` for syntax.

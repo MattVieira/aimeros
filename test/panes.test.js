@@ -144,6 +144,8 @@ test('raw and sibling files are served sandboxed, and nothing outside the folder
   r = await raw(`/pane/${html.id}/raw`);
   assert.deepEqual([r.status, r.headers['content-type']], [200, 'text/html; charset=utf-8']);
   assert.match(r.body, /<h1>page<\/h1>/);
+  assert.match(r.body, /<script src="\/assets\/pick-in.js"><\/script>/, 'an html page carries the target picker');
+  assert.equal(+r.headers['content-length'], Buffer.byteLength(r.body));
   sandboxed(r);
   r = await raw(`/pane/${html.id}/f/app.js`);
   assert.deepEqual([r.status, r.body, r.headers['content-type']], [200, 'console.log(1)\n', 'text/javascript; charset=utf-8']);

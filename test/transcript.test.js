@@ -207,3 +207,11 @@ test('claude: a message typed mid-turn (a queued_command attachment) is a user m
     ['assistant', 'Running the tests.', undefined], ['user', 'how do I kill a space?', undefined], ['user', 'Look at the bug', 1], ['assistant', 'Like this.', undefined],
   ]);
 });
+
+test('liftFiles lifts <pane-ref> lines out of the text into refs', () => {
+  const { liftFiles } = require('../lib/transcript');
+  const f = liftFiles('what is this?\n\n<pane-ref pane="README.md" src="/r/README.md" at="Run it" kind="code block">curl &lt;x&gt; &amp; sh</pane-ref>');
+  assert.equal(f.text, 'what is this?');
+  assert.deepEqual(f.refs, [{ pane: 'README.md', src: '/r/README.md', at: 'Run it', kind: 'code block', text: 'curl <x> & sh' }]);
+  assert.deepEqual(liftFiles('plain').refs, []);
+});

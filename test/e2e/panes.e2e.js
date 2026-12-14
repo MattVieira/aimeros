@@ -109,6 +109,42 @@ test('a page in a pane cannot write: its POST leaves the space theme unchanged',
   assert.equal(await counter(ids.count).textContent(), '3');
 });
 
+const tray = () => page.locator('#atts .att.ref').evaluateAll((els) => els.map((e) => e.title));
+
+test('the target puts what you point at in an md pane into the chat tray, and send carries it as a <pane-ref>', async () => {
+  await page.click(tab(ids.notes));
+  await page.waitForSelector(`${node(ids.notes)}.on .doc p`);
+  await page.click('#addr [data-target]');
+  assert.ok(await page.evaluate(() => document.body.classList.contains('picking')));
+  await page.click(`${node(ids.notes)} .doc p`);
+  assert.ok(!(await page.evaluate(() => document.body.classList.contains('picking'))), 'one pick and the mode ends');
+  assert.deepEqual(await tray(), ['notes.md › Second take › paragraph\nRewritten.']);
+  assert.equal(await page.evaluate(() => window.AM.sel.mode), 'chat');
+  await page.fill('#input', 'echo look');
+  await page.click('#send');
+  for (let i = 0; ; i++) {
+    const { text } = await t.hc.call('terminal.read', { terminal: T0 });
+    if (/<pane-ref pane="notes.md" src="[^"]*notes.md" at="Second take" kind="paragraph">Rewritten.<\/pane-ref>/.test(text || '')) break;
+    assert.ok(i < 80, 'the reference reached the terminal');
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(await page.locator('#atts .att').count(), 0);
+});
+
+test('in an html pane the page itself answers the target, and the click does not reach the page', async () => {
+  await page.click(tab(ids.count));
+  await page.waitForSelector(`${node(ids.count)}.on iframe`);
+  await page.click('#addr [data-target]');
+  await counter(ids.count).click();
+  await until(async () => (await tray()).length === 1, 'a reference from the page');
+  assert.deepEqual(await tray(), ['count.html › button\n3']);
+  assert.equal(await counter(ids.count).textContent(), '3', 'the button did not count the pick');
+  await page.click('#atts .att.ref [data-unatt]');
+  await page.click('#addr [data-target]');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.evaluate(() => document.body.classList.contains('picking'))), 'Escape ends it');
+});
+
 test('a site that refuses framing gets the fallback card; one that allows it gets an iframe', async () => {
   ids.deny = (await t.api('/api/pane/open', { space: S0, target: `${siteUrl}/deny` })).id;
   await page.waitForSelector(`${node(ids.deny)}.card.on .bcard`);

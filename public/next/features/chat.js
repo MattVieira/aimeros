@@ -168,7 +168,7 @@ export function mount(AM) {
     else {
       chat.byId.set(i.id, i); chat.items.push(i);
       // A transcript user message settles the optimistic bubble with the same text.
-      if (i.role === 'user') { const n = norm(i.text); const k = chat.local.findIndex((l) => norm(l.text) === n && (l.files || []).length === ((i.files || []).length || i.images || 0)); if (k >= 0) chat.local.splice(k, 1); }
+      if (i.role === 'user') { const n = norm(i.text); const k = chat.local.findIndex((l) => norm(l.text) === n && (l.files || []).length === ((i.files || []).length || i.images || 0) + (i.refs || []).length); if (k >= 0) chat.local.splice(k, 1); }
     }
   }
   const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -228,7 +228,8 @@ export function mount(AM) {
         const files = (i.files || []).map((p) => ({ src: '/api/file?p=' + encodeURIComponent(p), name: p.split('/').pop().replace(/^[a-z0-9]+-/, ''), img: isImgName(p) }));
         // A pasted image the TUI got without a path: no file to show, only that it was there.
         for (let n = files.filter((f) => f.img).length; n < (i.images || 0); n++) files.push({ name: 'image', img: false });
-        out.push({ key: 'u:' + i.id + ':' + (i.files || []).length, html: `<div class="u ${i.from ? 'agentmsg' : ''}">${i.from ? `<div class="from">from <b>${esc(fromLabel(i.from))}</b></div>` : ''}${thumbs(files)}${i.text ? `<div class="bubble ${long ? 'clamp' : ''}" data-expand="u:${esc(i.id)}">${linkify(i.text)}</div>` : ''}</div>` });
+        for (const r of i.refs || []) files.push({ ref: r });
+        out.push({ key: 'u:' + i.id + ':' + (i.files || []).length + ':' + (i.refs || []).length, html: `<div class="u ${i.from ? 'agentmsg' : ''}">${i.from ? `<div class="from">from <b>${esc(fromLabel(i.from))}</b></div>` : ''}${thumbs(files)}${i.text ? `<div class="bubble ${long ? 'clamp' : ''}" data-expand="u:${esc(i.id)}">${linkify(i.text)}</div>` : ''}</div>` });
       } else if (i.role === 'event') {
         if (i.kind === 'compact') {
           const k = 'ev:' + i.id;
@@ -246,13 +247,13 @@ export function mount(AM) {
     }
     for (const l of chat.local) {
       const st = l.state === 'failed' ? `<div class="ust failed">Not delivered · <button data-retry="${l.id}">Retry</button></div>` : l.state === 'queued' ? `<div class="ust queued">${icon('chevup')}Queued · delivers after this turn</div>` : l.state === 'sent' ? '<div class="ust">Sent to the terminal</div>' : `<div class="ust">Sending…</div>`;
-      out.push({ key: 'l:' + l.id + l.state, html: `<div class="u">${thumbs((l.files || []).map((a) => ({ src: a.url, name: a.file.name, img: a.img })))}${l.text ? `<div class="bubble">${linkify(l.text)}</div>` : ''}${st}</div>` });
+      out.push({ key: 'l:' + l.id + l.state, html: `<div class="u">${thumbs((l.files || []).map((a) => (a.ref ? { ref: a.ref } : { src: a.url, name: a.file.name, img: a.img })))}${l.text ? `<div class="bubble">${linkify(l.text)}</div>` : ''}${st}</div>` });
     }
     return out;
   }
   function thumbs(files) {
     if (!files.length) return '';
-    return `<div class="thumbs">${files.map((f) => (f.img && f.src ? `<a href="${esc(f.src)}" target="_blank" class="th-img"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a>` : `<${f.src ? `a href="${esc(f.src)}" target="_blank"` : 'span'} class="th-doc">${icon('file')}<span>${esc(f.name)}</span></${f.src ? 'a' : 'span'}>`)).join('')}</div>`;
+    return `<div class="thumbs">${files.map((f) => (f.ref ? refChip(f.ref, 'th-doc th-ref') : f.img && f.src ? `<a href="${esc(f.src)}" target="_blank" class="th-img"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy"></a>` : `<${f.src ? `a href="${esc(f.src)}" target="_blank"` : 'span'} class="th-doc">${icon('file')}<span>${esc(f.name)}</span></${f.src ? 'a' : 'span'}>`)).join('')}</div>`;
   }
   function sayHtml(s) {
     return `<div class="said"><div class="sl">${speakButton('s:' + s.id)}Said <time>${hhmm(s.ts)}</time><button data-pin="${esc(s.id)}">${icon('pin')}${s.pinned ? 'Unpin' : 'Pin'}</button></div><div class="a">${md(s.text)}</div></div>`;
@@ -408,7 +409,7 @@ export function mount(AM) {
   // Picked/pasted files wait in the tray; on send each is uploaded (the server `hc put`s it beside the
   // agent) and the message goes out as the text followed by the landed paths, one per line.
   const isImgName = (n) => /\.(png|jpe?g|gif|webp|heic|avif)$/i.test(n || '');
-  const atts = new Map(); // terminal -> [{id, file, url, img}]
+  const atts = new Map(); // terminal -> [{id, file, url, img}] or [{id, ref}]
   let aid = 0;
   const attsOf = () => (cur ? atts.get(cur.t) || [] : []);
   function addFiles(files) {
@@ -426,7 +427,7 @@ export function mount(AM) {
     const list = attsOf();
     const box = $('#atts');
     box.hidden = !list.length;
-    box.innerHTML = list.map((a) => `<div class="att ${a.img ? 'img' : 'doc'}">${a.img ? `<img src="${a.url}" alt="">` : `${icon('file')}<span>${esc(a.file.name || 'file')}</span>`}<button data-unatt="${a.id}" aria-label="Remove">${icon('x')}</button></div>`).join('');
+    box.innerHTML = list.map((a) => a.ref ? `<div class="att doc ref" title="${esc(refTitle(a.ref))}">${icon('target')}${refFace(a.ref)}<button data-unatt="${a.id}" aria-label="Remove">${icon('x')}</button></div>` : `<div class="att ${a.img ? 'img' : 'doc'}">${a.img ? `<img src="${a.url}" alt="">` : `${icon('file')}<span>${esc(a.file.name || 'file')}</span>`}<button data-unatt="${a.id}" aria-label="Remove">${icon('x')}</button></div>`).join('');
     syncSend(); dockHeight();
   }
   $('#atts').addEventListener('click', (e) => {
@@ -435,6 +436,25 @@ export function mount(AM) {
     const list = attsOf(); const k = list.findIndex((a) => a.id === +b.dataset.unatt);
     if (k >= 0) { if (list[k].url) URL.revokeObjectURL(list[k].url); list.splice(k, 1); }
     renderAtts();
+  });
+  // ---------- references from the target picker (panes.js) ----------
+  // A thing pointed at on the right half waits in the tray like a file. It goes out as one <pane-ref> line,
+  // which the agent reads as is and the transcript lifts back into the same chip (lib/transcript.js).
+  const refLabel = (r) => [r.pane, r.at, `${r.kind}${r.line ? ' ' + r.line : ''}${r.page ? ' ' + r.page : ''}`].filter(Boolean).join(' › ');
+  const refTitle = (r) => [refLabel(r), r.text].filter(Boolean).join('\n');
+  const attr = (v) => String(v).replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
+  const refLine = (r) => `<pane-ref${['pane', 'src', 'at', 'kind', 'line', 'page', 'id'].filter((k) => r[k]).map((k) => ` ${k}="${attr(r[k])}"`).join('')}>${String(r.text || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}</pane-ref>`;
+  // Two lines: what it says, then where it is (the last heading is enough on a chip; the title has it all).
+  const refFace = (r) => `<span class="rf"><b>${esc(r.text || r.pane)}</b><small>${esc([r.pane, (r.at || '').split(' › ').pop(), `${r.kind}${r.line ? ' ' + r.line : ''}${r.page ? ' ' + r.page : ''}`].filter(Boolean).join(' › '))}</small></span>`;
+  const refChip = (r, cls) => `<span class="${cls}" title="${esc(refTitle(r))}">${icon('target')}${refFace(r)}</span>`;
+  AM.on('pane.ref', (r) => {
+    if (!cur || !r) return;
+    const list = attsOf();
+    list.push({ id: ++aid, ref: r });
+    atts.set(cur.t, list);
+    renderAtts();
+    if (AM.state && cur.mode !== 'chat') AM.select({ mode: 'chat' });
+    input.focus();
   });
   for (const id of ['fphoto', 'fcam', 'ffile']) $('#' + id).addEventListener('change', (e) => { addFiles([...e.target.files]); e.target.value = ''; });
   $('#attach').onclick = (e) => {
@@ -477,7 +497,7 @@ export function mount(AM) {
       let msg = text;
       if (files.length) {
         const paths = [];
-        for (const a of files) paths.push(a.path || (a.path = await upload(tt, a)));
+        for (const a of files) paths.push(a.ref ? refLine(a.ref) : a.path || (a.path = await upload(tt, a)));
         msg = [text, paths.join('\n')].filter(Boolean).join('\n\n');
       }
       const r = await fetch('/api/send', { method: 'POST', body: JSON.stringify({ t: tt, text: msg }) });
