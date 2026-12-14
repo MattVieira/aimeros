@@ -1,5 +1,5 @@
 // boot() plus a real browser: the installed Chrome, headless, on the scratch server's new UI
-// (docs/spec/contracts.md, "Tests").
+// (docs/internals.md, "Tests").
 const { chromium } = require('playwright-core');
 const { boot } = require('../helpers/core');
 

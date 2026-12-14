@@ -1,6 +1,6 @@
-// AM: the one object every feature module gets (docs/spec/contracts.md, "Client").
+// AM: the one object every feature module gets (docs/internals.md, "Client").
 // It owns the /live socket, the latest state, the selection (mirrored in the hash), the theme on :root,
-// and the helpers and gestures lifted from design/split-view/shared/base.js.
+// and the shared UI helpers and gestures.
 import { THEMES, themeVars } from '/assets/themes.js';
 
 const $ = (s, r = document) => r.querySelector(s);

@@ -1,5 +1,5 @@
-// A scratch herdr-core, seeded, with a real aimeros server on it (docs/spec/contracts.md, "Tests").
-// Nothing here reaches the captain's core: the scratch env replaces this process's own before any `hc` starts.
+// A scratch herdr-core, seeded, with a real aimeros server on it (docs/internals.md, "Tests").
+// Nothing here reaches the user's live core: the scratch env replaces this process's own before any `hc` starts.
 const { spawn, execFileSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');

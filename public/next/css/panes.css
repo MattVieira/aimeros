@@ -1,6 +1,5 @@
 /* Panes: the strip of handles, the address line, the view with one kept-alive node per pane, the fallback
-   card, and the picker. Lifted from design/split-view/shared/base.css (.tabbar, .tab, .addr, .view, .pane,
-   .bcard, #adder). A handle is .ptab here, so the herdr tab strip on the left can keep .tab. */
+   card, and the picker. A handle is .ptab here, so the herdr tab strip on the left can keep .tab. */
 
 /* ---------- the strip ---------- */
 /* A handle keeps its width and the strip scrolls: squeezed handles lose their titles first. */

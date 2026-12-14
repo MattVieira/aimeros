@@ -1,4 +1,4 @@
-// Schedules (docs/spec/contracts.md, "Schedules"): the header over a run's tab, the sheet that lists every
+// Schedules (docs/internals.md, "Schedules"): the header over a run's tab, the sheet that lists every
 // schedule across spaces, and the viewer for a past run. The state's `schedules` is all it reads.
 // tabs.js and sidebar.js import runOf/runDot to draw a run's tab with a clock. The built-in `schedules` pane
 // (one space's schedules, as cards) is drawn here too: panes.js calls AM.schedulesPane(node) to fill it.

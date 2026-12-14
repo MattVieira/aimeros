@@ -1,5 +1,5 @@
 /* The tab strip: herdr's tabs of the selected space, above the conversation. The handle is the mockup's .tab
-   (design/split-view/shared/base.css), under its own names so the pane strip can keep that one.
+   under its own names so the pane strip can keep that one.
    Also here: the small sheets the strip and the sidebar put up (new tab, close tab, new space). */
 #tabstrip { display: flex; align-items: flex-end; gap: 4px; height: 44px; padding: 0 8px 0 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
 #tabstrip #tab-add { margin-bottom: 4px; }

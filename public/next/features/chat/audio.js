@@ -36,7 +36,7 @@ export function encodeWav16k(chunks, rate) {
 // ── what the engine made up ─────────────────────────────────────────────────
 // Whisper, handed a breath or a chair creak, answers with the sign-off of the
 // subtitles it was trained on. A short take that comes back as one of those is
-// noise and is not sent to the lieutenant; a long one is taken at its word.
+// noise and is not sent to the agent; a long one is taken at its word.
 const PHANTOMS = /^(?:obrigad[oa]s?(?: (?:por assistir|pela aten[cç][aã]o))?|tchau|legendas?\b.*|amara\.org.*|inscreva-se.*|thank you|you|\.+|…+)[.!…]*$/i;
 export function isPhantom(text, voicedMs) {
   const t = String(text || '').trim();

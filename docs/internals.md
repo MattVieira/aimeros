@@ -1,22 +1,14 @@
-# aimeros build contracts
+# aimeros internals
 
-The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
+The shapes the server, the client and the CLI share: the state, the store, the routes, the live socket, the page's slots and the CLI. Read the section you are about to change; a shape another part reads is a contract.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built) · [T6 as built](#t6-as-built) · [Schedules](#schedules)
+## Conventions
 
-## Build rules
-
-1. **Own files only.** Each card lists the files it owns. Write those. Read anything.
-2. **Today's UI is frozen until cutover.** Leave `public/index.html`, `public/app.js`, `public/app.css`, `public/manifest.json` and `public/logo/` byte-identical. The live service serves them from disk on every request, so an edit there reaches the captain the moment you push.
-3. **Master always boots.** `node server.js` must start and serve today's UI at `/` after every push. Run `npm test` before you push.
-4. **Start with `npm ci`.** A fresh worktree has no `node_modules`. It compiles node-pty and takes about a minute.
-5. **Tests run on a scratch hc core,** through `test/helpers/core.js`. The captain's core is for reading and for the real-run proof only.
-6. **On the preview, write only what you can undo, then undo it.** The preview talks to the captain's real herdr. A proof may create one tab or one pane named `am-proof` and must remove it.
-7. **Asset URLs in `public/next/` are absolute** (`/next/core.js`, `/next/css/panes.css`), so the same `index.html` works at `/next/` now and at `/` after cutover.
-8. **No new runtime dependencies.** `marked`, `dompurify`, `@xterm/xterm`, `ws` and `node-pty` are there. `playwright-core` is the one dev dependency.
-9. **Every colour is a theme token** (`var(--bg)`, `var(--acc)`, …). A hard-coded colour breaks per-space themes.
-10. **Words.** The UI says pane for the right side and tab for herdr's tabs on the left. It says aim, never goal.
-11. **`aimeros say` works at every commit.** `~/.local/bin/aimeros` is a symlink to `bin/aimeros` in the live checkout, so a push to that file is what every agent on the machine runs a second later, against the old server on 7330.
+- **No new runtime dependencies.** `marked`, `dompurify`, `@xterm/xterm`, `ws` and `node-pty` are there. `playwright-core` is the one dev dependency.
+- **Every colour is a theme token** (`var(--bg)`, `var(--acc)`, …). A hard-coded colour breaks per-space themes.
+- **Words.** The UI says pane for the right side and tab for herdr's tabs on the left.
+- **Tests run on a scratch hc core** through `test/helpers/core.js`, never on the live one.
+- **`aimeros` stays callable.** Agents call `bin/aimeros` (often through a symlink on their PATH), so a push to it reaches them at once.
 
 ## The state
 
@@ -139,31 +131,31 @@ module.exports = (ctx) => {
 - **`spaceFor({space, terminal})`.** `space` matches a space id, or a name exactly, or a name with its leading emoji dropped, case-insensitive. Otherwise `terminal` is resolved with `model.spaceOf`. Neither matching is a 404 with the message `not in a space: pass --space`.
 - **`act(kind, space, extra)`** broadcasts `{type: "act", act: {kind, space, by, ...extra}}`. Routes call it after a change an agent may have made, with `by` set to `body.terminal` or `"user"`.
 
-| Route | Card | Body or query | Returns |
-|---|---|---|---|
-| `GET /api/state` | T1 | | the state |
-| `POST /api/theme` | T1 | `{theme}` | `{ok}` |
-| `POST /api/space/aim` | T1 | `{space\|terminal, aim}` | `{space, aim}` |
-| `POST /api/space/theme` | T1 | `{space, theme}` | `{ok}` |
-| `GET /api/space/show` | T1 | `?space=` or `?terminal=` | that space's object from the state |
-| `GET /next/*` | T1 | | files under `public/next/` |
-| `POST /api/space/rename` | T3 | `{space, name}` | `{ok}` |
-| `POST /api/space/order` | T3 | `{ids}` | `{ok}` |
-| `POST /api/space/new` | T3 | `{name, folder}` | `{id, tab, terminal}` |
-| `POST /api/tab/new` | T3 | `{space, run}`; `run` is `"shell"`, `"claude"` or `"codex"` | `{tab, terminal}` |
-| `POST /api/tab/rename` | T3 | `{space, tab, name}` | `{ok}` |
-| `POST /api/tab/order` | T3 | `{space, ids}` | `{ok}` |
-| `POST /api/tab/close` | T3 | `{space, tab}` | `{ok, space_closed}` |
-| `POST /api/conv/rename` | T3 | `{terminal, title}` | `{ok}` |
-| `POST /api/pane/open` | T4 | `{space\|terminal, target, title?, background?}` | `{id, existed}` |
-| `GET /api/pane/list` | T4 | `?space=` or `?terminal=` | `{space, active, panes}` |
-| `POST /api/pane/switch` | T4 | `{space\|terminal, pane}` | `{id}` |
-| `POST /api/pane/close` | T4 | `{space\|terminal, pane}` | `{id}` |
-| `POST /api/pane/rename` | T4 | `{space\|terminal, pane, title}` | `{id}` |
-| `POST /api/pane/order` | T4 | `{space, ids}` | `{ok}` |
-| `GET /pane/<id>/raw` | T4 | | the pane's file |
-| `GET /pane/<id>/f/<relpath>` | T4 | | a file under the pane file's folder |
-| `GET /api/files` | T4 | `?space=&q=` | `{folder, files: ["docs/plan.md", …]}` |
+| Route | Body or query | Returns |
+|---|---|---|
+| `GET /api/state` | | the state |
+| `POST /api/theme` | `{theme}` | `{ok}` |
+| `POST /api/space/aim` | `{space\|terminal, aim}` | `{space, aim}` |
+| `POST /api/space/theme` | `{space, theme}` | `{ok}` |
+| `GET /api/space/show` | `?space=` or `?terminal=` | that space's object from the state |
+| `GET /next/*` | | files under `public/next/` |
+| `POST /api/space/rename` | `{space, name}` | `{ok}` |
+| `POST /api/space/order` | `{ids}` | `{ok}` |
+| `POST /api/space/new` | `{name, folder}` | `{id, tab, terminal}` |
+| `POST /api/tab/new` | `{space, run}`; `run` is `"shell"`, `"claude"` or `"codex"` | `{tab, terminal}` |
+| `POST /api/tab/rename` | `{space, tab, name}` | `{ok}` |
+| `POST /api/tab/order` | `{space, ids}` | `{ok}` |
+| `POST /api/tab/close` | `{space, tab}` | `{ok, space_closed}` |
+| `POST /api/conv/rename` | `{terminal, title}` | `{ok}` |
+| `POST /api/pane/open` | `{space\|terminal, target, title?, background?}` | `{id, existed}` |
+| `GET /api/pane/list` | `?space=` or `?terminal=` | `{space, active, panes}` |
+| `POST /api/pane/switch` | `{space\|terminal, pane}` | `{id}` |
+| `POST /api/pane/close` | `{space\|terminal, pane}` | `{id}` |
+| `POST /api/pane/rename` | `{space\|terminal, pane, title}` | `{id}` |
+| `POST /api/pane/order` | `{space, ids}` | `{ok}` |
+| `GET /pane/<id>/raw` | | the pane's file |
+| `GET /pane/<id>/f/<relpath>` | | a file under the pane file's folder |
+| `GET /api/files` | `?space=&q=` | `{folder, files: ["docs/plan.md", …]}` |
 | `GET /api/schedules` | Sched | | `{list, failures}`; rescans the folders first |
 | `POST /api/schedule/run` | Sched | `{schedule, space?\|terminal?}` | `{run, terminal, tab, space}`; 409 when orphaned, broken or still running |
 | `POST /api/schedule/pause`, `/resume` | Sched | `{schedule, space?\|terminal?}` | `{schedule, paused}`; writes `paused:` into the file |
@@ -211,7 +203,7 @@ export function mount(AM) {
 | `AM.api(path, body)` | POSTs JSON and resolves to the parsed reply. On a failure it shows a toast with the server's message and rejects |
 | `AM.get(path)` | GETs JSON |
 | `AM.send(msg)` | sends on the live socket |
-| `AM.ui.esc`, `icon(name)`, `toast(text)`, `isPhone()`, `glyph(name)`, `label(name)`, `sheet(el)`, `closeOverlays()` | helpers, lifted from `design/split-view/shared/base.js` |
+| `AM.ui.esc`, `icon(name)`, `toast(text)`, `isPhone()`, `glyph(name)`, `label(name)`, `sheet(el)`, `closeOverlays()` | helpers |
 | `AM.ui.themes`, `AM.ui.themeVars(key)`, `AM.ui.themeOf(space)` | the theme table and the inline style that applies one |
 | `AM.ui.rename.register(kind, {get(id), set(id, value), to})` | makes `[data-rename="<kind>:<id>"]` elements renameable. `to` is the toast: `"to herdr"` or `"in aimeros"` |
 | `AM.ui.reorder.register(list, {commit(ids), to})` | makes the children of `[data-reorder="<list>"]` that carry `data-rid` draggable |
@@ -221,16 +213,16 @@ Slots in `index.html`. A feature fills its own and leaves the rest:
 
 | Slot | Owner |
 |---|---|
-| `#side` with `#tree`, `#loose`, `#sidefoot` | sidebar (T2, then T7) |
-| `#left` | the left half's frame (T2) |
-| `#tabstrip` | tabs (T7) |
-| `#lhead` | the conversation's header: icon, title, sub-line, chat/terminal toggle, menu (T6) |
-| `#lhead-tools` | layout buttons on the left (T10) |
-| `#lbody` | chat and terminal (T6) |
-| `#divider` | T10 |
-| `#right` | the right half's frame (T2) |
-| `#panestrip`, `#addr`, `#view` | panes (T8) |
-| `#rtools` | layout buttons on the right (T10) |
+| `#side` with `#tree`, `#loose`, `#sidefoot` | sidebar |
+| `#left` | the left half's frame |
+| `#tabstrip` | tabs |
+| `#lhead` | the conversation's header: icon, title, sub-line, chat/terminal toggle, menu |
+| `#lhead-tools` | layout buttons on the left |
+| `#lbody` | chat and terminal |
+| `#divider` | |
+| `#right` | the right half's frame |
+| `#panestrip`, `#addr`, `#view` | panes |
+| `#rtools` | layout buttons on the right |
 | `#overlays` | sheets and pickers. Anyone appends, and removes what it appended |
 
 A feature that needs a control inside another feature's slot appends its own element there from its own module.
@@ -289,20 +281,8 @@ t.page                     // a playwright Page on `${t.url}/next/`, after body[
 - Each seeded tab runs `bash`. A test that needs a chat seeds it through `aimeros say`, which needs no agent.
 - A scratch core is `HC_SESSION=<unique>` plus `XDG_STATE_HOME`, `XDG_CONFIG_HOME` and `XDG_RUNTIME_DIR` under a temp dir, with every other `HC_*` variable removed from the env. It starts on first use. Keep the temp dir path short (`/tmp/am-XXXXXX`): the core's socket path has to fit in 108 bytes.
 
-## The preview service
+## Details: state, store and routes
 
-`deploy/aimeros-next.service` runs master from `~/repos/aimeros` on `127.0.0.1:7331` with `AIMEROS_STATE=~/.local/state/aimeros-next`. A push to master updates that checkout, and the process keeps the code it started with.
-
-```sh
-systemctl --user restart aimeros-next        # after your push, to run what you pushed
-curl -s http://127.0.0.1:7331/api/state | head -c 300
-```
-
-The new UI is at http://127.0.0.1:7331/next/. It is not on the tailnet: publishing it there (`tailscale serve` on `:10001`) needs the captain's word, and `:10000` is the only approved one. `aimeros.service` on 7330 is the captain's live app. Leave it running.
-
-## T1 as built
-
-What the first card decided where the sections above left room. Later cards build on these.
 
 **Store**
 
@@ -349,9 +329,8 @@ What the first card decided where the sections above left room. Later cards buil
 - `t.env` carries `AIMEROS_URL`, `AIMEROS_PORT` and `AIMEROS_STATE` for a child process. `t.log()` is the server's output so far.
 - `boot({spaces})` takes `{name, tabs}` with `tabs` a count. One file should boot once, in `test.before`, and stop in `test.after`.
 
-## T4 as built
+## Details: panes on the server
 
-What the panes card decided where the sections above left room.
 
 1. **`/pane/*` reads the raw `req.url`.** The server's URL parser folds `..` before a route sees the path, so the handler matches `/pane/<id>/(raw|f/<relpath>)` on the request line itself. `/pane/<id>/f/../../etc/passwd` is a 403. Three or more `..` fold past `/pane/` and never reach the route: they end as the server's plain 404 and still serve nothing. A symlink that leads out of the folder is a 403 too.
 2. **What an act carries.** `pane.open` adds `{pane, title, existed, background}`, and is sent for a pane that was already open as well. `pane.switch`, `pane.close` and `pane.rename` add `{pane, title}`, with the new title on a rename. `pane.order` adds `{ids}`, the full order after the change.
@@ -359,11 +338,10 @@ What the panes card decided where the sections above left room.
 4. **A failed check is not retried.** The pane keeps `frameable: null` with the error in `reason` (`timeout`, `ENOTFOUND`, …). Opening the same URL again or restarting the server does not check again. Close it and open it to get a new check.
 5. **`GET /api/files` takes `?terminal=` as well as `?space=`.** A space with no folder, or one that is gone, answers `{folder, files: []}`. Inside a git repo the list has any depth and includes dot folders git would track; the three-level walk is only for a folder outside one.
 
-## T3 as built
+## Details: herdr writes
 
-What the herdr-writes card decided where the sections above left room.
 
-1. **A write turns `1.0` into `1`.** `herdr.mutate` reads the doc into JS and writes it back as JSON, which has one number type. After the first write the three `size: {weight: 1.0}` blocks in the captain's doc read `weight: 1`. The values are equal and nothing else moves, so compare `doc.get` results as parsed values, not as text. Every write through `lib/herdr.js` does this, whichever route asks.
+1. **A write turns `1.0` into `1`.** `herdr.mutate` reads the doc into JS and writes it back as JSON, which has one number type. After the first write the three `size: {weight: 1.0}` blocks in the live doc read `weight: 1`. The values are equal and nothing else moves, so compare `doc.get` results as parsed values, not as text. Every write through `lib/herdr.js` does this, whichever route asks.
 2. **Names.** One line: whitespace runs become one space, then trim. At most 80 characters, counted as code points, and a longer one is a 400, not cut. A space's name must not be empty. A tab's name and a conversation's title may be: `""` (or no field) clears it, and the title falls back as "Titles" says.
 3. **`tab/rename` and `conv/rename` on a tab's first terminal are the same write:** `tabs[].name`, then the `aimeros.title` label comes off that terminal, since the label outranks the name. Any other terminal gets the label, and a terminal hc does not know is a 404.
 4. **`where` is rewritten only where it is wrong.** After `space/rename`, `tab/order` and `tab/close`, every terminal in every tab of that space (all blocks, not just the first) should read `<space name> / <position from 1>`. A terminal whose label already says so in the last terminal list is not touched. `tab/new` labels its own terminal at start and rewrites the rest only when the space's name or tab count changed between its read and its write. `space/order` changes no label.
@@ -373,9 +351,8 @@ What the herdr-writes card decided where the sections above left room.
 8. **Order.** `ids` that is not a list of strings is a 400. A list that is not exactly the current ids (one missing, one extra, one twice) is a 409 and changes nothing.
 9. **What an act carries.** `space.rename` adds `{name}`. `space.new` and `tab.new` add `{tab, terminal}`. `tab.rename` adds `{tab, name}`, `tab.close` `{tab}`, `tab.order` nothing. `space.order` has `space: null`. `conv.rename` adds `{terminal, title}`, plus `{tab}` when it renamed a tab, its `space` is null for a loose terminal, and its `by` is always `"user"` because `terminal` in that body is the target. Everywhere else `by` is `body.terminal` or `"user"`.
 
-## T5 as built
+## Details: the CLI
 
-What the CLI card decided where the sections above left room.
 
 1. **`lib/cli.js` exports `parse`, `format` and `USAGE`.** `parse(argv, env, cwd)` returns `{verb, json, method, path, body?}`, or `{usage}`, or `{local: "help" | "skill" | "install", …}`. `verb` is `pane.open`, `pane.list`, `pane.switch`, `pane.close`, `space.aim`, `space.aim.set`, `space.aim.clear`, `space.show` or `say`. `format(verb, reply, req)` returns `{out: [stdout lines], note?}`. `bin/aimeros` only fetches, prints and exits.
 2. **A named space is sent alone.** With `--space` or `$AIMEROS_SPACE` the body carries `space` and no `terminal`, so the server sees `by: "user"` on that call. Sending both would let `spaceFor` fall back to the terminal's own space when the name matches nothing, and a typo in `--space` would then write to the wrong space instead of failing.
@@ -385,17 +362,12 @@ What the CLI card decided where the sections above left room.
 6. **`--json`** is taken by every `pane` and `space` verb and prints the response body as the server sent it.
 7. **Flags.** They may sit anywhere, `--flag=value` works, `--` ends them, and one the grammar does not have is exit 2. `pane switch`, `pane close` and `space aim set` join their remaining words with a space, so an unquoted title works. `say` is parsed as before: only `--to` is a flag and every other word is text, dashes included. It falls back to `$HC_TERMINAL` as the terminal, and so do the space-scoped verbs.
 8. **`aimeros` with no arguments, `--help`, `-h` and `help`** print the usage on stdout, exit 0. A server that is down is exit 1 with `aimeros: cannot reach <url>: ECONNREFUSED`.
-9. **`skill install`** resolves `--dir` against the cwd, defaults to `$HOME/.claude/skills`, creates the folders, overwrites an older copy and prints the path it wrote. This card installed it nowhere on this machine.
+9. **`skill install`** resolves `--dir` against the cwd, defaults to `$HOME/.claude/skills`, creates the folders, overwrites an older copy and prints the path it wrote.
 
-## T2 as built
+## Details: the page
 
-What the shell decided, and what the captain changed while it was being built. Later cards build on these.
 
-**The captain's rule change (MNC-358).** It overrides build rules 2 and 6, "The preview service", and README §6.
-
-- There is no preview. `aimeros.service` on `127.0.0.1:7330` (tailnet `:10000`) is where everything is built and proved. A card may `systemctl --user restart aimeros.service` after a commit that needs it, then checks `/` answers 200. A restart that breaks it is fixed or reverted at once.
 - `/` serves `public/next/index.html`. `/next/` still does too, and asset URLs stay absolute under `/next/`.
-- The first UI is gone: `public/index.html`, `public/app.js` and `public/app.css` were deleted, with no `/old/` or `/classic`. A card told to copy from them (T6) reads them from git: `git show 2d53fd2:public/app.js`, and the same for `index.html` and `app.css`. `public/manifest.json`, `public/logo/` and every route in `server.js` are still there.
 
 **Page**
 
@@ -427,9 +399,8 @@ What the shell decided, and what the captain changed while it was being built. L
 
 - `open()` also returns `browser`, `context`, `errors` (page errors and `console.error` lines) and `newPage({viewport, hasTouch, path})` for a second window on the same server. `PHONE` is exported. A viewport under 900 px gets `hasTouch` and `isMobile` unless told otherwise.
 
-## T10 as built
+## Details: layout
 
-What the layout card decided where the sections above left room.
 
 1. **The state.** `localStorage["aimeros.layout"]` is `{split, panes, max}`: `split` a number from 26 to 72 with at most two decimals, `panes` a boolean, `max` `null`, `"left"` or `"right"`. A stored value that is out of range or missing falls back to `46`, `true`, `null`. `--split` on `:root` is that number with `%`.
 2. **`layout` carries a copy of the state** and is emitted on every change, on every pointer move of a divider drag included. It is not emitted at mount, and not when the window crosses 900 px. A feature that sizes itself to its box (the terminal) listens to `layout` or watches its own element, and debounces.
@@ -441,21 +412,19 @@ What the layout card decided where the sections above left room.
 8. **The pulse is the class `lay-pulse`.** It goes on for an `act` of kind `pane.open` or `pane.switch` whose `by` is not `"user"` and whose `space` is the selected one: on `#lay-panes` while the panes are hidden, on `#lay-maxl` (then the restore button) while the left half is maximized with the panes on, on `#mseg-count` on the phone in chat. It beats three times and stays lit. It comes off when the right half is back in sight, when the phone switches to panes, and when another space is selected. `.pulse` in `shell.css` is the three working dots and is not this.
 9. **Under 900 px** the stored state is read and not applied, and it is not rewritten. The four buttons exist and are hidden with their slots by `shell.css`.
 
-## T9 as built
+## Details: settings and themes
 
-What the aim, settings and themes card decided where the sections above left room.
 
 1. **The theme table has sixteen entries.** Keys: `aimeros`, `dracula`, `nord`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-latte`, `rose-pine`, `gruvbox-dark`, `everforest-dark`, `one-dark`, `monokai`, `ayu-dark`, `github-dark`, `solarized-dark`, `solarized-light`, `github-light`. Every entry has `name`, `bg`, `bg2`, `s1`, `s2`, `s3`, `fg`, `fg2`, `fg3`, `acc`, `ink`, `ok`, `warn`, `bad` and `ansi`. `light: 1` is on the three light ones only. The server stores any string as a theme key, and a key the table lacks draws as `aimeros`.
 2. **`ansi`** is 16 hex colours in xterm's order: black, red, green, yellow, blue, magenta, cyan, white, then the bright eight. It rides on the `theme` event and on `AM.ui.theme()` with the rest of the entry.
-3. **`termTheme(entry)`**, exported by `/next/themes.js`, turns an entry or the `theme` payload into an xterm.js theme: `background` is `bg`, `foreground` is `fg`, `cursor` is `acc`, `selectionBackground` is `acc` at 35%, plus `black` … `brightWhite` from `ansi`. The terminal (T6) sets `term.options.theme = termTheme(payload)` on every `theme` event. T6 had not landed when this card closed, so no themed terminal was checked by eye.
+3. **`termTheme(entry)`**, exported by `/next/themes.js`, turns an entry or the `theme` payload into an xterm.js theme: `background` is `bg`, `foreground` is `fg`, `cursor` is `acc`, `selectionBackground` is `acc` at 35%, plus `black` … `brightWhite` from `ansi`. The terminal sets `term.options.theme = termTheme(payload)` on every `theme` event. T6 had not landed when this card closed, so no themed terminal was checked by eye.
 4. **No aim.** Spaces carry no aim line: the route, the CLI verb and the op are gone, and an old `space.aim` line in `state.jsonl` is ignored.
 5. **Settings** is `#settings.msheet.dyn`, put up with `AM.ui.sheet(el, {clear: true})` on `settings.open` and removed by `closeOverlays()`. `AM.emit('settings.open', 'space')` opens it on the space's switch; anything else opens it on "Global". Cards are `.th[data-theme="<key>"]`, the chosen one has `on`, and "Same as global" is `data-theme=""`. The switch is `[data-scope="global"]` and `[data-scope="space"]`; the second is left out when no space is selected.
 6. **The recolour waits for the state push.** A click posts and marks its card at once; the window, the rows and the sheet change when `/live` brings the new state, about 100 ms later. Nothing in the client holds a theme of its own.
 7. **`css/settings.css` holds the aim line's styles too**, and scopes every settings rule under `#settings` (`.seg`, `.themes`, `.th`), so another feature may use those class names.
 
-## T7 as built
+## Details: tab strip and sidebar
 
-What the tab strip and the sidebar edits decided where the sections above left room.
 
 1. **Markup.** `#tabstrip` holds `.htabs[data-reorder="tabs"]` and the `#tab-add` button. A handle is `.htab[data-rid=<tab id>]`, `.on` when active, `.dead` when greyed, with the title in `.tt[data-rename="tab:<tab id>"]`. The class is `htab` so the pane strip can keep the mockup's `.tab`. `#tabstrip` is `hidden` while no space is selected (a terminal from "Other terminals").
 2. **Greyed** means no conversation in `space.convs` has the tab's `terminal`: a tab with no terminal block (`terminal: null`, a mod) and one whose terminal finished. It still renames and drags, and a click does nothing.
@@ -467,9 +436,8 @@ What the tab strip and the sidebar edits decided where the sections above left r
 8. **New space** is `#space-add` in `#sidetools`. A refusal (a folder that is not a directory) is toasted and the sheet stays for another try.
 9. **Tests.** Two clicks on one space row, conversation row or handle within 400 ms are a double-click, and now that every kind is registered that starts a rename. `shell.e2e.js` got `pick(i)`, which opens a space only when it is not open already. The engine swallows clicks for 150 ms after a drag, so a test waits that long before its next click.
 
-## T8 as built
+## Details: panes in the browser
 
-What the panes card decided in the browser where the sections above left room.
 
 1. **Markup.** A handle is `.ptab[data-pane=<id>]` (the herdr strip's is `.htab`), inside `#panestrip .ptabs[data-reorder="panes"]`, with `.on` on the active one, `.tt[data-rename="pane:<id>"]` for the title and `[data-close]`. The `+` is `#panestrip [data-add]`. A pane's node is `#view .pane[data-pane=<id>]`, with `.on` when shown and one shape class: `md`, `html`, `image`, `text`, `frame` (a URL in an iframe) or `card` (the fallback). `#view .pempty` is the "nothing here" note. The picker is `#adder`, put up with `AM.ui.sheet`.
 2. **`AM.emit('panes.add')` opens the picker,** for a feature that wants to offer it from its own slot. It does nothing when no space is selected.
@@ -483,11 +451,10 @@ What the panes card decided in the browser where the sections above left room.
 10. **`--page` is white,** set on `#view`: the canvas behind an iframe whose page sets no background. It is the one colour in `panes.css` that is not a theme token, on purpose.
 11. **The picker's URL field** adds `https://` when there is no scheme and sends `new URL(…).href`, so `github.com` and `https://github.com/` are the same pane. It calls `AM.phone('panes')` only on the phone and only after the open succeeded.
 12. **Tests.** A refused frame and a pane page's refused request are logged by the browser as console errors. `panes.e2e.js` filters those out of `t.errors` and asserts the rest is empty.
-13. **Under T10's cover.** No pane node sets a `z-index`, so `#view::after` covers them all during a divider drag. A hidden right half is `display: none`, which keeps every pane's page as it was.
+13. **Under the divider's cover.** No pane node sets a `z-index`, so `#view::after` covers them all during a divider drag. A hidden right half is `display: none`, which keeps every pane's page as it was.
 
-## T6 as built
+## Details: chat and terminal
 
-What the chat and terminal card decided where the sections above left room.
 
 **Files and DOM**
 
@@ -521,14 +488,14 @@ What the chat and terminal card decided where the sections above left room.
 - The mic was not exercised: it needs a person and a microphone.
 - The model sheet preselects "Medium" for a session whose transcript names no effort, while the chip reads the effort from the settings ("High"). `GET /api/models` returns `current.effort: null` there. The first UI did the same, and the fix is in `server.js`.
 
-## T11 as built
+## Details: serving
 
-- The page lives at `/` on aimeros.service (127.0.0.1:7330 and tailnet HTTPS port 10000). The preview unit and all `/next` routes are retired. Keep the existing live state directory. There is no classic view.
+- The page lives at `/` on aimeros.service (127.0.0.1:7330).
 - `server.js` registers the JavaScript and CSS under `public/next/` at `/assets/` on startup. Restart after adding files. The browser harness opens `/` by default.
 - A saved `#/t/<address>` link, optionally ending in `/chat` or `/term`, uses the current conversation tree and replaces that history entry with the usual `#/s/…` hash. The same lookup handles children and loose terminals.
 - The agent browser test sends commands through a scratch bash tab with hc. It names the tab before checking the toast because a shell's fallback title changes as bash starts.
 
-## Voice server as built
+## Details: voice server
 
 - GET /api/settings returns `{voice:{stt:{url,language},tts:{url,voice,params}}}`. PATCH /api/settings accepts `{voice:<partial>}` and returns the full global settings. The server sends `{type:"settings",settings}` on /live at connect and after global writes. Empty URLs disable that service. A fresh state imports AIMEROS_WHISPER once, including a full transcription path.
 - PATCH /api/space/voice takes `{space,voice:<partial or null>}`, merges nested fields, and returns `{space,voice}`. The state feed carries the partial override in `spaces[].voice`. Null clears the override. A null language or voice ID selects automatic detection or the engine default.
@@ -536,13 +503,13 @@ What the chat and terminal card decided where the sections above left room.
 - GET /api/voice/status probes both services and returns `{stt:{url,ok,error?,latencyMs},tts:{url,ok,error?,latencyMs,voices}}`. GET /api/tts/voices returns `{voices:[...]}` with engine metadata intact.
 - POST /api/stt/transcribe takes raw audio up to 20 MiB and returns `{text}`. POST /api/tts/speech takes `{text,voice?}` and streams the upstream audio with its content type. Disabled services return 503, upstream failures 502, with `{error}`.
 
-## Voice client as built
+## Details: voice client
 
 - Settings → Voice uses the theme scope switch. Global edits PATCH /api/settings. Space edits PATCH /api/space/voice with only changed leaves. Same as global sends voice: null. Status and voice lists use the selected scope. Test rechecks both services and plays a sample with the selected voice. Auto-read is a device preference in localStorage.autoRead.
 - Chat and the terminal input line use the selected conversation's space on /api/stt/transcribe. The sheet in #dock measures against #chat. The textarea keeps the draft while .dict-mirror shows provisional words. Stop commits the final WAV transcription at the caret. Switching conversations cancels the take. Use ?micdebug=1 or type micdebug and tap the mic to see transitions.
 - Speak and auto-read send sentence chunks to /api/tts/speech?space=<id> so the server resolves the effective voice and parameters. Auto-read listens for new assistant items and say events in the open chat. Snapshots, edits and pin changes are silent. Three messages can wait behind the current one. Pressing the active speaker or leaving the chat stops playback and clears the queue.
 
-## Panes parity as built
+## Details: file panes
 
 File panes add `pdf`, `video`, `audio`, `table`, `code`, `diff`, `drawing` and `binary`. State and list replies classify old text panes by path. The picker uses `GET /api/files?space=…&viewers=1` for supported extensions. Without the flag the Markdown and HTML list is unchanged.
 

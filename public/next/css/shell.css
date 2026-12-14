@@ -1,5 +1,5 @@
 /* The shell: tokens, the frame of layout A, the sidebar, space rows, the conversation tree, rename and
-   reorder, toasts, sheets, and the phone cut. Lifted from design/split-view/shared/base.css and a/index.html.
+   reorder, toasts, sheets, and the phone cut.
    Chat, tab-strip, pane, settings and layout-mode styles live in their own files.
    Every colour is a token: core.js rewrites them per theme, on :root for the window and inline on each
    space row, so nothing here or in any feature stylesheet may hard-code a theme colour. */
