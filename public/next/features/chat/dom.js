@@ -58,11 +58,7 @@ export const BODY = `    <div id="pinbar" hidden></div>
       </div>
       <button id="newpill" hidden><svg><use href="#i-down"/></svg>New messages</button>
       <div id="dock">
-        <div class="sheet-head">
-            <span id="chip" hidden></span>
-            <button id="ring" class="ib sm" aria-label="Context used" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="track"/><circle cx="12" cy="12" r="8" class="val" id="ringval" transform="rotate(-90 12 12)"/></svg></button>
-          <button class="sheet-grab" aria-label="Resize composer"><i></i><span class="sheet-pct"></span></button>
-        </div>
+        <button class="sheet-grab" aria-label="Resize composer"><i></i><span class="sheet-pct"></span></button>
         <div id="note" hidden></div>
         <div class="sheet-notes"><div id="chat-mic-err" role="status" hidden></div></div>
         <div id="composer" class="sheet-shell">
@@ -72,6 +68,10 @@ export const BODY = `    <div id="pinbar" hidden></div>
           <input id="ffile" type="file" multiple hidden>
           <div class="sheet-field"><textarea id="input" rows="1" placeholder="Message…" enterkeyhint="send" autocomplete="off"></textarea></div>
           <button id="attach" class="sheet-btn sheet-attach ghost" aria-label="Attach"><svg class="sheet-ic"><use href="#i-plus"/></svg></button>
+          <div class="sheet-meta">
+            <span id="chip" hidden></span>
+            <button id="ring" class="ib sm" aria-label="Context used" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" class="track"/><circle cx="12" cy="12" r="8" class="val" id="ringval" transform="rotate(-90 12 12)"/></svg></button>
+          </div>
           <button id="send" class="sheet-btn sheet-send solid" aria-label="Send"><svg class="sheet-ic"><use href="#i-up"/></svg></button>
           <div id="tip" hidden></div>
         </div>
