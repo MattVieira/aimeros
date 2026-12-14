@@ -227,3 +227,21 @@ test('a server with no pane routes: exit 1 and "does not know panes yet"; one th
   assert.strictEqual(down.code, 1);
   assert.match(down.err, new RegExp(`^aimeros: cannot reach ${url}: `));
 });
+
+test('schedule: ls is global; run, pause, resume and runs name a schedule, with the space as a tie-break', () => {
+  assert.deepStrictEqual(parse(['schedule', 'ls'], {}, '/w'), { verb: 'schedule.ls', json: false, method: 'GET', path: '/api/schedules' });
+  assert.deepStrictEqual(parse(['schedule', 'run', 'backup'], T, '/w'), { verb: 'schedule.run', json: false, method: 'POST', path: '/api/schedule/run', body: { terminal: 't7', schedule: 'backup' } });
+  assert.deepStrictEqual(parse(['schedule', 'pause', 'backup', '--space', 'Export'], {}, '/w').body, { space: 'Export', schedule: 'backup' });
+  assert.deepStrictEqual(parse(['schedule', 'resume', 'backup'], {}, '/w').body, { schedule: 'backup' }, 'no space needed');
+  assert.strictEqual(parse(['schedule', 'runs', 'backup', '--json'], T, '/w').path, '/api/schedule/runs?terminal=t7&schedule=backup');
+  for (const argv of [['schedule'], ['schedule', 'run'], ['schedule', 'ls', 'x'], ['schedule', 'nuke', 'x'], ['run'], ['run', 'ok']]) {
+    assert.match(parse(argv, T, '/w').usage || '', /usage:/, argv.join(' '));
+  }
+});
+
+test('run fail: the reason as it comes, from the caller\'s terminal', () => {
+  assert.deepStrictEqual(parse(['run', 'fail', 'token', '--expired'], T, '/w'), { verb: 'run.fail', method: 'POST', path: '/api/run/fail', body: { terminal: 't7', reason: 'token --expired' } });
+  assert.match(parse(['run', 'fail', 'x'], {}, '/w').usage, /no terminal/);
+  assert.deepStrictEqual(format('run.fail', { run: 'r1' }), { out: ['marked r1 failed'] });
+  assert.deepStrictEqual(format('schedule.ls', { list: [] }), { out: [], note: 'no schedules' });
+});

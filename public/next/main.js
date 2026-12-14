@@ -7,6 +7,7 @@ import * as tabs from '/assets/features/tabs.js';
 import * as chat from '/assets/features/chat.js';
 import * as panes from '/assets/features/panes.js';
 import * as settings from '/assets/features/settings.js';
+import * as schedules from '/assets/features/schedules.js';
 
 const $ = (s) => document.querySelector(s);
 window.AM = AM; // for the console and for tests
@@ -26,7 +27,7 @@ function shell() {
 
 await start();
 shell();
-for (const [name, f] of Object.entries({ layout, sidebar, tabs, chat, panes, settings })) {
+for (const [name, f] of Object.entries({ layout, sidebar, tabs, chat, panes, settings, schedules })) {
   try { f.mount(AM); } catch (e) { console.error(`mount ${name}`, e); }
 }
 // The first `theme` went out before anything was listening.

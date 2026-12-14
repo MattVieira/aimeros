@@ -35,7 +35,7 @@ async function main() {
     const text = await res.text();
     let error;
     try { error = JSON.parse(text)?.error; } catch {}
-    if (res.status === 404 && /^(pane|space)\./.test(cmd.verb) && (!error || error === 'not found')) die(1, `aimeros: this server does not know panes yet (${base})`);
+    if (res.status === 404 && /^(pane|space|schedule|run)\./.test(cmd.verb) && (!error || error === 'not found')) die(1, `aimeros: this server does not know ${/^(schedule|run)\./.test(cmd.verb) ? 'schedules' : 'panes'} yet (${base})`);
     die(1, `aimeros: ${error || text.trim() || res.status}`);
   }
   if (cmd.verb === 'voice.test') {

@@ -113,3 +113,32 @@ test('store: open compacts a long file into one snapshot line and keeps the stat
   store.apply({ op: 'theme', theme: 'nord' });
   assert.deepEqual(open(dir).state, { ...fold(ops), theme: 'nord' });
 });
+
+test('run ops: start, end once, ack failures, keep the last 200 per schedule', () => {
+  const run = (id, started) => ({ op: 'run.start', run: { id, schedule: '/f/a.sh', started } });
+  let s = fold([run('r1', 1), { op: 'run.end', schedule: '/f/a.sh', id: 'r1', ended: 5, result: 'fail', exit: 2, summary: 'boom' }]);
+  assert.deepEqual(s.runs['/f/a.sh'], [{ id: 'r1', schedule: '/f/a.sh', started: 1, ended: 5, result: 'fail', exit: 2, summary: 'boom' }]);
+  assert.equal(reduce(s, { op: 'run.end', schedule: '/f/a.sh', id: 'r1', ended: 9, result: 'ok' }), s, 'a run ends once');
+  assert.equal(reduce(s, run('r1', 1)), s, 'a run starts once');
+  s = reduce(s, { op: 'run.ack' });
+  assert.equal(s.runs['/f/a.sh'][0].acked, true);
+  assert.equal(reduce(s, { op: 'run.ack' }), s, 'nothing left to ack changes nothing');
+  for (let i = 2; i <= 205; i++) s = reduce(s, run(`r${i}`, i));
+  assert.equal(s.runs['/f/a.sh'].length, 200);
+  assert.equal(s.runs['/f/a.sh'][0].id, 'r6');
+  s = reduce(s, { op: 'sched.folder', folder: '/f' });
+  assert.deepEqual(s.folders, ['/f']);
+  assert.equal(reduce(s, { op: 'sched.folder', folder: '/f' }), s);
+});
+
+test('run ops: apply refuses what reduce would not understand', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'am-store-'));
+  try {
+    const st = open(dir);
+    for (const bad of [{ op: 'run.start', run: { id: 'r' } }, { op: 'run.end', schedule: 's', id: 'r', ended: 1, result: 'meh' }, { op: 'run.ack', ids: [1] }, { op: 'sched.folder' }]) {
+      assert.throws(() => st.apply(bad), (e) => e.status === 400, JSON.stringify(bad));
+    }
+    st.apply({ op: 'run.start', run: { id: 'r', schedule: 's', started: 1 } });
+    assert.deepEqual(open(dir).state.runs.s[0].id, 'r', 'it survives a reopen');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

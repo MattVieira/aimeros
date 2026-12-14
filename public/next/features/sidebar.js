@@ -1,3 +1,4 @@
+import { runOf, runDot } from '/assets/features/schedules.js';
 // The sidebar: every space in its own theme with its tabs as small read-only icons, the current one open on
 // the conversation families (a tab with children), the terminals
 // that belong to no space, and Settings in the foot. On the phone it is the drawer.
@@ -24,7 +25,8 @@ export function mount(AM) {
   // The space's tabs at a glance, read only: what runs, and a dot only when it wants attention. The tab
   // strip is where you pick them, so the tree below keeps only conversations that spawned children.
   const LOUD = ['working', 'blocked', 'error'];
-  const mini = (c) => `<span class="aicon mini ${kind(c)} ${c.address === AM.sel.conv ? 'on' : ''}" title="${esc(c.title)}${LOUD.includes(c.status) ? ` · ${c.status}` : ''}">${icon(c.agent === 'codex' ? 'codex' : c.agent ? 'agent' : 'term')}${LOUD.includes(c.status) ? `<span class="sd ${c.status}"></span>` : ''}</span>`;
+  const mini = (c) => { const run = runOf(AM.state, c.address); return run ? `<span class="aicon mini clock ${c.address === AM.sel.conv ? 'on' : ''}" title="${esc(c.title)}">${icon('clock')}<span class="sd ${runDot(run.run, c)}"></span></span>` : agentMini(c); };
+  const agentMini = (c) => `<span class="aicon mini ${kind(c)} ${c.address === AM.sel.conv ? 'on' : ''}" title="${esc(c.title)}${LOUD.includes(c.status) ? ` · ${c.status}` : ''}">${icon(c.agent === 'codex' ? 'codex' : c.agent ? 'agent' : 'term')}${LOUD.includes(c.status) ? `<span class="sd ${c.status}"></span>` : ''}</span>`;
   function minis(sp) { const roots = sp.convs.filter((c) => !c.depth); return roots.length ? `<div class="minis">${roots.map(mini).join('')}</div>` : ''; }
   // Only the families: a tab with children, and its descendants. A lone tab is already in the strip.
   function families(convs) {
@@ -53,8 +55,16 @@ export function mount(AM) {
   }
 
   // The foot is static: build it once so nothing in it is redrawn under a click.
-  $('#sidefoot').innerHTML = `<button id="settings-btn" title="Settings">${icon('sliders')}Settings</button>`;
+  $('#sidefoot').innerHTML = `<button id="sched-btn" title="Schedules">${icon('clock')}Schedules<span class="badge bad" hidden></span></button><button id="settings-btn" title="Settings">${icon('sliders')}Settings</button>`;
   $('#settings-btn').onclick = () => { drawer(false); AM.emit('settings.open'); };
+  $('#sched-btn').onclick = () => { drawer(false); AM.emit('schedules.open'); };
+  // Failures nobody has looked at yet.
+  function badge() {
+    const n = (AM.state && AM.state.schedules && AM.state.schedules.failures) || 0;
+    const b = $('#sched-btn .badge');
+    b.hidden = !n; b.textContent = n;
+    $('#sched-btn').title = n ? `Schedules · ${n} failed` : 'Schedules';
+  }
 
   // ----- the drawer (phone) -----
   const drawer = (open) => document.body.classList.toggle('drawer', open);
@@ -139,7 +149,7 @@ export function mount(AM) {
     name.focus();
   };
 
-  AM.on('state', () => { selectWhenThere(); render(); });
+  AM.on('state', () => { selectWhenThere(); render(); badge(); });
   AM.on('select', render);
-  render();
+  render(); badge();
 }

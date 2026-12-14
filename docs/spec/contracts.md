@@ -2,7 +2,7 @@
 
 The shapes every build card shares. A card may add to its own section. Changing a shape another card reads needs a signal to the lieutenant first.
 
-Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built) · [T6 as built](#t6-as-built)
+Contents: [build rules](#build-rules) · [state](#the-state) · [store](#store-libstorejs) · [herdr](#herdr-libherdrjs) · [routes](#routes) · [live socket](#the-live-socket) · [client](#client-publicnext) · [CLI](#cli-binaimeros) · [tests](#tests) · [preview](#the-preview-service) · [T1 as built](#t1-as-built) · [T4 as built](#t4-as-built) · [T3 as built](#t3-as-built) · [T5 as built](#t5-as-built) · [T6 as built](#t6-as-built) · [Schedules](#schedules)
 
 ## Build rules
 
@@ -86,6 +86,10 @@ reduce(state, op)               // pure; returns the next state; an unknown op r
 | `pane.order` | `space, ids` | ids it does not name keep their relative order at the end |
 | `pane.patch` | `space, id, patch: {frameable, reason}` | |
 | `snapshot` | `state` | replaces everything; written by compaction |
+| `run.start` | `run: {id, schedule, folder, rel, name, kind, space, terminal, tab, trigger, started}` | appends to `runs[schedule]`, keeping the last 200 |
+| `run.end` | `schedule, id, ended, result, duration?, exit?, summary?, output?, transcript?, reason?` | `result` is `ok`, `fail`, `timeout` or `skipped`; a run ends once |
+| `run.ack` | `ids?` | marks failed runs (all, or those named) as seen |
+| `sched.folder` | `folder` | a folder that held schedules, kept so they show as orphans once its space is gone |
 
 `open` compacts when the file passes 2000 lines: it writes one `snapshot` line to a temp file and renames it over.
 
@@ -160,6 +164,13 @@ module.exports = (ctx) => {
 | `GET /pane/<id>/raw` | T4 | | the pane's file |
 | `GET /pane/<id>/f/<relpath>` | T4 | | a file under the pane file's folder |
 | `GET /api/files` | T4 | `?space=&q=` | `{folder, files: ["docs/plan.md", …]}` |
+| `GET /api/schedules` | Sched | | `{list, failures}`; rescans the folders first |
+| `POST /api/schedule/run` | Sched | `{schedule, space?\|terminal?}` | `{run, terminal, tab, space}`; 409 when orphaned, broken or still running |
+| `POST /api/schedule/pause`, `/resume` | Sched | `{schedule, space?\|terminal?}` | `{schedule, paused}`; writes `paused:` into the file |
+| `GET /api/schedule/runs` | Sched | `?schedule=&space=&terminal=` | `{schedule, name, runs}`, oldest first |
+| `GET /api/schedule/output` | Sched | `?run=` | `{run, kind: "text", text}` or `{run, kind: "chat", items}` |
+| `POST /api/schedule/ack` | Sched | `{ids?}` | `{ok}` |
+| `POST /api/run/fail` | Sched | `{terminal, reason}` | `{run}`; 404 when the terminal is not a running schedule |
 
 `pane` in a body is a pane id, or a title that matches exactly one pane of the space. No match is a 404. Two matches is a 409 that lists the ids.
 
@@ -237,6 +248,10 @@ aimeros space aim set "<line>" [--space <s>]
 aimeros space aim clear [--space <s>]
 aimeros space show [--json] [--space <s>]
 aimeros say "<text>" [--to <terminal>]
+aimeros schedule ls [--json]
+aimeros schedule run|pause|resume <name> [--space <s>]
+aimeros schedule runs <name> [--json] [--space <s>]
+aimeros run fail "<reason>"                      inside a scheduled run
 aimeros --skill                                  prints docs/agents.md
 aimeros skill install [--dir <skills dir>]       writes <dir>/aimeros/SKILL.md; default dir ~/.claude/skills
 ```
@@ -533,3 +548,16 @@ File panes add `pdf`, `video`, `audio`, `table`, `code`, `diff`, `drawing` and `
 Both `/pane/:id/raw` and `/pane/:id/f/*` resolve inside the file's real parent folder, retain sandbox CSP and nosniff, and stream with Content-Length and Accept-Ranges. Single byte ranges include open ends and suffixes. Satisfiable ranges return 206 with Content-Range, unsatisfiable ones return 416 with `bytes */size`. Multipart ranges fall back to 200.
 
 Mounted panes keep scroll, PDF page, zoom and media position across switches. Hidden players pause. Closing releases the viewer. PDF.js paints one page at a time. Excalidraw previews are read-only. Text previews stop at 5 MiB, highlighting at 200,000 characters and table previews at 2,000 data rows or 30,000 cells. Oversize and binary files have a download link. See [the comparison](panes-parity.md).
+
+## Schedules
+
+A schedule is a file: `<space folder>/.aimeros/schedules/<name>.sh` or `<name>.md`. The file is the source of truth; aimeros keeps only run history. The format agents write is in [skill/schedules.md](../../skill/schedules.md).
+
+- **Files.** `lib/schedule.js` is pure: `parse(text, ext)` reads `.md` frontmatter or `# key: value` comments at the top of a `.sh` into `{every, spec, when, timeout, notify, paused, body, error}`; a line it cannot read is `error`, shown to the user, never a throw. `parseEvery` takes `HH:MM` lists with optional day words (`weekdays`, `weekends`, `daily`, `mondays`, `monday and thursday`), `every <duration>` (a minute or more), or 5-field cron, in local time. `nextAfter(spec, ms)`, `due(spec, anchor, now)`, `setPaused(text, ext, bool)`, `scan(folder, cache)`.
+- **Ownership by folder.** A schedule's id is its file's absolute path. It belongs to the first space (herdr's order) whose folder holds it. Folders that ever held schedules are kept in the store (`sched.folder`); one with no space is scanned too and its schedules are **orphans**: `space: null`, never due, Run now refused.
+- **The runner** (`lib/runner.js`, started by `lib/routes/schedules.js`) ticks every `AIMEROS_SCHED_TICK` ms (30 000), and rescans on any herdr doc change and on `GET /api/schedules`. Due means `nextAfter(spec, anchor) <= now`, where the anchor is the last run's start, else when this process first saw the schedule: a machine that was off across several slots runs once. A due schedule still running gets a `skipped` run, which moves the anchor. It is built on injected deps (`now`, `later`, `spaces`, `term`, `open`, `close`, `kill`, `read`, `transcript`) so `test/runner.test.js` drives it with a fake clock.
+- **A run is a tab** opened through `ctx.tabs.open(space, argv, {name, labels})` (lib/routes/herdr.js, the same path as `POST /api/tab/new`), named after the schedule, its terminal labelled `aimeros.run: <run id>` and not kept. A `.sh` runs `bash -c 'bash "$1"; c=$?; printf "── exit %s ──"; echo $c > <state>/runs/<id>.exit; exec bash'`, so a failed run's tab stays on its output; the runner watches the exit file every second. A `.md` runs `claude <body>`; `status` done (or idle after working) passes, error fails, the terminal vanishing fails, blocked waits for the timeout. A timeout reads the output, kills the terminal and records `timeout`.
+- **After a run.** A shell run's screen (`terminal.read`, 5000 lines, cut after the exit line) goes to `<state>/runs/<id>.txt` and its summary is the last non-empty line before the exit line. A Claude run keeps its transcript path and the first line of the last assistant message. A passing run's tab closes after `AIMEROS_SCHED_GRACE` ms (10 000) through `ctx.tabs.close(space, tab, {keepSpace: true})`, which never closes a space's last tab. A failing one stays. `notify` `on-fail` (default) or `always` sends `{type: "act", act: {kind: "run.end", …}}`; `never` keeps its failures off the badge.
+- **Restart.** Open runs in the store are watched again when their terminal is live, else ended as `fail`.
+- **State.** `state.schedules = {list, failures}`. Each entry: `{id, name, kind: "shell"|"claude", folder, rel, file, space, spaceName, orphan, every, when, paused, error, timeout, notify, next, running, last: {id, result, ended, summary}, runs: [the last 30 as {id, result ("running" while open), started, ended, terminal, tab, summary}], unacked}`. `failures` counts failed runs not yet acked.
+- **Client** (`features/schedules.js`, `css/schedules.css`). `runOf(state, terminal)` and `runDot(run, conv)` let the tab strip and the sidebar draw a run's tab as a clock with its dot. `#runhead`, a row of `#left` under the strip, shows over a run's tab: name, result, when and next, Run now / Pause / Edit (Edit opens the file as a pane), and the run squares; a square opens its run's tab while it is open, else `#runview` with the output or transcript. The sidebar foot's Schedules button (above Settings) carries the failure badge and opens `#schedules`, every schedule with failures first and orphans last; opening it acks the failures. Closing a space's last tab says how many schedules will pause.

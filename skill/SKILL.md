@@ -1,6 +1,6 @@
 ---
 name: aimeros
-description: Use inside aimeros to set up voice, fix dictation or spoken replies, change global or space settings, show a file or page beside chat, or highlight a message for the user.
+description: Use inside aimeros to set up voice, fix dictation or spoken replies, change global or space settings, show a file or page beside chat, highlight a message for the user, or create and manage scheduled tasks (scripts or prompts that run on their own).
 ---
 
 # aimeros
@@ -10,6 +10,7 @@ The user watches your terminal in a space with conversations and shared panes. R
 - **Set up voice for the user** or troubleshoot the microphone or speech. Follow [voice-setup.md](voice-setup.md) through the round trip, even when settings start empty.
 - **Change settings** or choose a different voice in one space. Read [settings.md](settings.md).
 - **Show a file, page or live status** with `aimeros pane open <path-or-url>`. Read [panes.md](panes.md) for placement, switching and closing.
+- **Run something on a schedule** (a script or a Claude prompt, daily, on weekdays, every 2 h): write a file in the space's `.aimeros/schedules/`. Read [schedules.md](schedules.md).
 - **Highlight a decision, result or blocker** with `aimeros say "…"`. Keep it to one or two sentences.
 
 A message can end with `<pane-ref pane="…" src="…" at="…" kind="…" line="…">snippet</pane-ref>` lines. Each is something the user pointed at in a pane: `src` is the file or URL, `at` the headings above it, `line` or `page` where it applies, and the text is what it says. Treat it as "this, here" and open `src` if you need more.

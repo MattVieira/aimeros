@@ -74,6 +74,7 @@ function stateSoon() {
 }
 herdr.on('change', stateSoon);
 store.on('change', stateSoon);
+routes.ctx.runner.on('change', stateSoon);
 
 const transcripts = new Map(); // path -> Transcript
 const switching = new Set();

@@ -10,6 +10,10 @@ Follow [voice-setup.md](../skill/voice-setup.md) for service discovery, installa
 
 Read [panes.md](../skill/panes.md) for live files, framing and pane lifetime. Use `aimeros pane open <target> --title <name>` and add `--background` for unsolicited material. Use `pane list`, `pane switch <id>` and `pane close <id>` to manage the space's panes.
 
+## Schedules
+
+Read [schedules.md](../skill/schedules.md). A schedule is `.aimeros/schedules/<name>.sh` or `<name>.md` in the space's folder, with `every:` in its header. Use `aimeros schedule ls|run|pause|resume|runs <name>`, and `aimeros run fail "<reason>"` inside a run to mark it failed.
+
 ## Messages
 
 Use `aimeros say "The export finished in 24 seconds."` for a result, blocker or decision. The user can pin this highlighted message. It goes to your terminal unless you pass `--to <terminal>`.
@@ -18,4 +22,4 @@ Use `aimeros say "The export finished in 24 seconds."` for a result, blocker or 
 
 `AIMEROS_URL` defaults to http://127.0.0.1:7330. Add `--json` to pane and space commands for structured output. Empty lists produce a note on stderr. Exit 1 indicates a failed request or test, exit 2 a usage error.
 
-`aimeros skill install` copies the complete skill into `~/.claude/skills/aimeros/`. Pass `--dir <skills directory>` for another agent. For plain terminal access, run `aimeros --skill voice-setup`, `aimeros --skill settings` or `aimeros --skill panes`.
+`aimeros skill install` copies the complete skill into `~/.claude/skills/aimeros/`. Pass `--dir <skills directory>` for another agent. For plain terminal access, run `aimeros --skill voice-setup`, `aimeros --skill settings`, `aimeros --skill panes` or `aimeros --skill schedules`.

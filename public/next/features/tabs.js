@@ -1,3 +1,4 @@
+import { runOf, runDot } from '/assets/features/schedules.js';
 // The tab strip: herdr's tabs of the selected space, above the conversation. Pick one, open a new one in the
 // same space, rename, reorder, close. Every change is a T3 route, so it lands in herdr's own document.
 // Under 900 px the same strip is the chip row of the chat.
@@ -32,6 +33,8 @@ export function mount(AM) {
   }
   const kind = (c) => (c.agent === 'claude-code' ? 'claude' : c.agent === 'codex' ? 'codex' : 'shell');
   const agentIcon = (c) => `<span class="aicon ${c ? kind(c) : 'shell'}">${icon(c && c.agent === 'codex' ? 'codex' : c && c.agent ? 'agent' : 'term')}${c ? `<span class="sd ${esc(c.status || '')}"></span>` : ''}</span>`;
+  // A schedule's run: a clock, with the run's dot (red when it failed, until the tab is closed).
+  const clockIcon = (found, c) => `<span class="aicon clock">${icon('clock')}<span class="sd ${runDot(found.run, c)}"></span></span>`;
   const titleOf = (tab, c, i) => (c ? c.title : tab.name) || `Tab ${i + 1}`;
 
   let saving = 0;   // requests out: the strip keeps what the gesture left on screen until they settle
@@ -42,10 +45,10 @@ export function mount(AM) {
     if (!sp || saving || AM.ui.busy(strip)) return;
     const on = tabOf(sp, AM.sel.conv), left = list.scrollLeft;
     list.innerHTML = sp.tabs.map((tab, i) => {
-      const c = convOf(sp, tab.terminal), cur = tab.id === on;
+      const c = convOf(sp, tab.terminal), cur = tab.id === on, run = runOf(AM.state, tab.terminal);
       // herdr keeps one tab per space, so the last one has no close button.
       const close = cur ? `<button class="tx" data-close aria-label="Close tab">${icon('x')}</button>` : '';
-      return `<div class="htab ${cur ? 'on' : ''} ${c ? '' : 'dead'}" role="tab" aria-selected="${cur}" tabindex="0" data-rid="${esc(tab.id)}" data-rn>${agentIcon(c)}<span class="tt" data-rename="tab:${esc(tab.id)}">${esc(titleOf(tab, c, i))}</span>${c && c.says ? `<span class="badge">${c.says}</span>` : ''}${close}</div>`;
+      return `<div class="htab ${cur ? 'on' : ''} ${c ? '' : 'dead'}" role="tab" aria-selected="${cur}" tabindex="0" data-rid="${esc(tab.id)}" data-rn${run ? ' data-run' : ''}>${run ? clockIcon(run, c) : agentIcon(c)}<span class="tt" data-rename="tab:${esc(tab.id)}">${esc(titleOf(tab, c, i))}</span>${c && c.says ? `<span class="badge">${c.says}</span>` : ''}${close}</div>`;
     }).join('');
     list.scrollLeft = left;
     const cur = list.querySelector('.htab.on');
@@ -87,7 +90,9 @@ export function mount(AM) {
     const d = document.createElement('div');
     d.className = 'tconfirm'; d.setAttribute('role', 'alertdialog');
     const last = sp.tabs.length < 2;
-    d.innerHTML = `<div class="grab"></div><p>${last ? 'Close the last tab? Its terminal ends and the space closes.' : 'Close this tab? Its terminal ends.'}</p><div class="tacts"><button class="tbtn" data-no>Cancel</button><button class="tbtn danger" data-yes>${last ? 'Close space' : 'Close tab'}</button></div>`;
+    const n = ((AM.state.schedules && AM.state.schedules.list) || []).filter((s) => s.space === sp.id).length;
+    const paused = last && n ? ` This space has ${n} schedule${n > 1 ? 's' : ''}; they will pause.` : '';
+    d.innerHTML = `<div class="grab"></div><p>${last ? 'Close the last tab? Its terminal ends and the space closes.' : 'Close this tab? Its terminal ends.'}${paused}</p><div class="tacts"><button class="tbtn" data-no>Cancel</button><button class="tbtn danger" data-yes>${last ? 'Close space' : 'Close tab'}</button></div>`;
     d.querySelector('[data-no]').onclick = AM.ui.closeOverlays;
     d.querySelector('[data-yes]').onclick = () => { AM.ui.closeOverlays(); closeTab(sp, tabId); };
     popover(AM, d, anchor);
