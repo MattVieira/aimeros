@@ -127,7 +127,7 @@ test('tab/order with a missing id is 409 and changes nothing', async () => {
 test('tab/close finishes the terminal, removes the tab and renumbers the rest', async () => {
   const before = (await space(A.id)).tabs;
   const [gone, ...rest] = before;
-  assert.deepEqual(await t.api('/api/tab/close', { space: A.id, tab: gone.id }), { ok: true });
+  assert.deepEqual(await t.api('/api/tab/close', { space: A.id, tab: gone.id }), { ok: true, space_closed: false });
   assert.equal((await term(gone.terminal)).state, 'finished');
   assert.deepEqual((await docSpace(A.id)).tabs.map((x) => x.id), rest.map((x) => x.id));
   const s = await space(A.id);
@@ -141,12 +141,6 @@ test('tab/close finishes the terminal, removes the tab and renumbers the rest', 
   await t.api('/api/tab/close', { space: A.id, tab: rest[0].id });
   assert.deepEqual((await docSpace(A.id)).tabs.map((x) => x.id), [rest[1].id]);
   await assert.rejects(t.api('/api/tab/close', { space: A.id, tab: 'tbnope' }), status(404));
-});
-
-test('closing a space\'s last tab is 409 and its terminal lives on', async () => {
-  await assert.rejects(t.api('/api/tab/close', { space: B.id, tab: B.tabs[0].id }), status(409));
-  assert.equal((await term(B.tabs[0].terminal)).state, 'live');
-  assert.deepEqual((await docSpace(B.id)).tabs.map((x) => x.id), [B.tabs[0].id]);
 });
 
 test('conv/rename: a child gets the label, a tab\'s own terminal gets the tab\'s name', async () => {
@@ -199,6 +193,18 @@ test('space/new makes a space with one shell tab in an existing folder', async (
   assert.equal((await doc()).spaces.length, spaces.length, 'a refused space starts nothing');
   const live = (await t.hc.call('terminal.list', {})).terminals.filter((x) => x.labels['herdr.space'] === r.id);
   assert.equal(live.length, 1);
+});
+
+test('closing a space\'s last tab closes the space, in herdr and in aimeros', async () => {
+  const folder = path.join(t.folder, 'brief');
+  fs.mkdirSync(folder);
+  const r = await t.api('/api/space/new', { name: 'Brief', folder });
+  await t.api('/api/space/theme', { space: r.id, theme: 'nord' });
+  assert.deepEqual(await t.api('/api/tab/close', { space: r.id, tab: r.tab }), { ok: true, space_closed: true });
+  assert.equal((await doc()).spaces.some((s) => s.id === r.id), false);
+  assert.equal((await t.get('/api/state')).spaces.some((s) => s.id === r.id), false);
+  assert.notEqual((await term(r.terminal)).state, 'live');
+  assert.ok((await docSpace(A.id)) && (await docSpace(B.id)), 'the other spaces stay');
 });
 
 test('a write is followed by an act and a state push on /live', async () => {

@@ -19,6 +19,12 @@ test('reduce: theme, global and per space', () => {
   assert.equal(reduce(s, { op: 'space.theme', space: 's', theme: null }).spaces.s.theme, null);
 });
 
+test('reduce: space.drop forgets a space', () => {
+  const s = reduce(empty(), { op: 'space.theme', space: 's', theme: 'nord' });
+  assert.deepEqual(reduce(s, { op: 'space.drop', space: 's' }).spaces, {});
+  assert.equal(reduce(s, { op: 'space.drop', space: 'x' }), s);
+});
+
 test('reduce: an old space.aim line in the file changes nothing', () => {
   const s = reduce(empty(), { op: 'space.theme', space: 's', theme: 'nord' });
   assert.equal(reduce(s, { op: 'space.aim', space: 's', aim: 'ship it' }), s);

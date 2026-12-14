@@ -44,7 +44,7 @@ export function mount(AM) {
     list.innerHTML = sp.tabs.map((tab, i) => {
       const c = convOf(sp, tab.terminal), cur = tab.id === on;
       // herdr keeps one tab per space, so the last one has no close button.
-      const close = cur && sp.tabs.length > 1 ? `<button class="tx" data-close aria-label="Close tab">${icon('x')}</button>` : '';
+      const close = cur ? `<button class="tx" data-close aria-label="Close tab">${icon('x')}</button>` : '';
       return `<div class="htab ${cur ? 'on' : ''} ${c ? '' : 'dead'}" role="tab" aria-selected="${cur}" tabindex="0" data-rid="${esc(tab.id)}" data-rn>${agentIcon(c)}<span class="tt" data-rename="tab:${esc(tab.id)}">${esc(titleOf(tab, c, i))}</span>${c && c.says ? `<span class="badge">${c.says}</span>` : ''}${close}</div>`;
     }).join('');
     list.scrollLeft = left;
@@ -86,7 +86,8 @@ export function mount(AM) {
   function askClose(sp, tabId, anchor) {
     const d = document.createElement('div');
     d.className = 'tconfirm'; d.setAttribute('role', 'alertdialog');
-    d.innerHTML = '<div class="grab"></div><p>Close this tab? Its terminal ends.</p><div class="tacts"><button class="tbtn" data-no>Cancel</button><button class="tbtn danger" data-yes>Close tab</button></div>';
+    const last = sp.tabs.length < 2;
+    d.innerHTML = `<div class="grab"></div><p>${last ? 'Close the last tab? Its terminal ends and the space closes.' : 'Close this tab? Its terminal ends.'}</p><div class="tacts"><button class="tbtn" data-no>Cancel</button><button class="tbtn danger" data-yes>${last ? 'Close space' : 'Close tab'}</button></div>`;
     d.querySelector('[data-no]').onclick = AM.ui.closeOverlays;
     d.querySelector('[data-yes]').onclick = () => { AM.ui.closeOverlays(); closeTab(sp, tabId); };
     popover(AM, d, anchor);
@@ -98,6 +99,11 @@ export function mount(AM) {
     const live = (t) => convOf(sp, t.terminal);
     const next = sp.tabs.slice(i + 1).find(live) || sp.tabs.slice(0, i).reverse().find(live);
     if (next) AM.select({ conv: next.terminal });
+    // The last tab takes the space with it: land on the neighbouring space.
+    else {
+      const all = AM.state.spaces, k = all.findIndex((s) => s.id === sp.id), other = all[k + 1] || all[k - 1];
+      if (other) AM.select({ space: other.id });
+    }
     AM.api('/api/tab/close', { space: sp.id, tab: tabId }).catch(() => AM.select({ conv: was.conv, mode: was.mode }));
   }
 

@@ -149,7 +149,7 @@ module.exports = (ctx) => {
 | `POST /api/tab/new` | T3 | `{space, run}`; `run` is `"shell"`, `"claude"` or `"codex"` | `{tab, terminal}` |
 | `POST /api/tab/rename` | T3 | `{space, tab, name}` | `{ok}` |
 | `POST /api/tab/order` | T3 | `{space, ids}` | `{ok}` |
-| `POST /api/tab/close` | T3 | `{space, tab}` | `{ok}` |
+| `POST /api/tab/close` | T3 | `{space, tab}` | `{ok, space_closed}` |
 | `POST /api/conv/rename` | T3 | `{terminal, title}` | `{ok}` |
 | `POST /api/pane/open` | T4 | `{space\|terminal, target, title?, background?}` | `{id, existed}` |
 | `GET /api/pane/list` | T4 | `?space=` or `?terminal=` | `{space, active, panes}` |
@@ -353,7 +353,7 @@ What the herdr-writes card decided where the sections above left room.
 4. **`where` is rewritten only where it is wrong.** After `space/rename`, `tab/order` and `tab/close`, every terminal in every tab of that space (all blocks, not just the first) should read `<space name> / <position from 1>`. A terminal whose label already says so in the last terminal list is not touched. `tab/new` labels its own terminal at start and rewrites the rest only when the space's name or tab count changed between its read and its write. `space/order` changes no label.
 5. **`space/new`'s folder** is trimmed, a leading `~` or `~/` becomes the home directory, and it must then be an absolute path to an existing directory (a symlink to one counts). Anything else is a 400 and starts nothing. It is stored without a trailing slash. The space goes last in `spaces`.
 6. **A new tab's terminal starts before the doc write** and is killed when the write fails. `run` left out means `"shell"`. A program hc cannot start (no `claude` on the core's PATH, a folder that is gone) is a 409. A space with no folder starts it in the core's own.
-7. **`tab/close` kills and does not remove.** Every terminal in the tab is killed, not just the first. They stay as finished terminals in `hc ls --all` until someone runs `hc rm`. The last-tab 409 and the unknown-tab 404 are checked before anything dies.
+7. **`tab/close` kills and does not remove.** Every terminal in the tab is killed, not just the first. They stay as finished terminals in `hc ls --all` until someone runs `hc rm`. The unknown-tab 404 is checked before anything dies. As in herdr, closing a space's last tab closes the space: it leaves the doc, a `space.drop` op forgets its panes and theme, and the reply says `space_closed: true`.
 8. **Order.** `ids` that is not a list of strings is a 400. A list that is not exactly the current ids (one missing, one extra, one twice) is a 409 and changes nothing.
 9. **What an act carries.** `space.rename` adds `{name}`. `space.new` and `tab.new` add `{tab, terminal}`. `tab.rename` adds `{tab, name}`, `tab.close` `{tab}`, `tab.order` nothing. `space.order` has `space: null`. `conv.rename` adds `{terminal, title}`, plus `{tab}` when it renamed a tab, its `space` is null for a loose terminal, and its `by` is always `"user"` because `terminal` in that body is the target. Everywhere else `by` is `body.terminal` or `"user"`.
 

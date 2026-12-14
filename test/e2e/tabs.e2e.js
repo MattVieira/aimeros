@@ -189,4 +189,17 @@ test('phone: the tabs are the chip row in chat mode, a tap selects, and the acti
   await phone.context().close();
 });
 
+test('closing a space\'s last tab closes the space and lands on another one', async () => {
+  const gone = t.spaces[2];
+  await page.click(`.sprow[data-space="${gone.id}"]`);
+  await page.waitForFunction((id) => window.AM.sel.space === id, gone.id);
+  await page.click(`${handle(gone.tabs[0].id)} [data-close]`);
+  assert.equal(await page.locator('.tconfirm p').textContent(), 'Close the last tab? Its terminal ends and the space closes.');
+  await page.click('.tconfirm [data-yes]');
+  await until(async () => !(await doc()).spaces.some((s) => s.id === gone.id), 'the space leaving the doc');
+  await page.waitForFunction((id) => !document.querySelector(`.sprow[data-space="${id}"]`), gone.id);
+  const now = await sel();
+  assert.ok(now.space && now.space !== gone.id, 'another space is selected');
+});
+
 test('the console stayed clean', () => { assert.deepEqual(t.errors, []); });
