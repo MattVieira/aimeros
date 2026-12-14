@@ -1,4 +1,4 @@
-// The aim line, the settings sheet and the theme table, in a real browser on a scratch core.
+// The sidebar aim, the settings sheet and the theme table, in a real browser on a scratch core.
 const test = require('node:test');
 const assert = require('node:assert');
 const { open, PHONE } = require('./harness');
@@ -20,39 +20,13 @@ const settings = async (scope) => {
   await page.click(`#settings [data-scope="${scope}"]`);
 };
 
-test('"Add an aim" opens the line; a line with an emoji saves, shows in the sidebar and survives a reload', async () => {
-  const AIM = 'Ship the export 🚀 in under 30 s';
-  const line = page.locator('#aim [data-rename="aim"]');
-  assert.equal(await line.textContent(), 'Add an aim');
-  assert.match(await line.getAttribute('class'), /\bempty\b/);
-  assert.equal(await page.locator('#aim svg').count(), 1, 'the bullseye');
-  await line.click();
-  await page.waitForSelector('#aim .editing');
-  await page.keyboard.insertText(AIM);
-  await page.keyboard.press('Enter');
-  await page.waitForFunction((a) => window.AM.space().aim === a, AIM);
-  assert.equal(await line.textContent(), AIM);
-  assert.doesNotMatch(await line.getAttribute('class'), /\bempty\b/);
-  assert.equal(await page.locator(`${row(0)} .as`).textContent(), AIM);
-  assert.equal(await page.locator('.toast').last().textContent(), 'Saved in aimeros');
-  await reload();
-  assert.equal(await page.locator('#aim [data-rename="aim"]').textContent(), AIM);
-  assert.equal(await page.locator(`${row(0)} .as`).textContent(), AIM);
-});
-
-test('an aim set through the API appears without a reload; an empty line clears it', async () => {
+test('an aim set through the API shows under its space in the sidebar without a reload; an empty one clears it', async () => {
   await t.api('/api/space/aim', { space: t.spaces[0].id, aim: 'From an agent 🤖' });
-  await page.waitForFunction(() => document.querySelector('#aim [data-rename="aim"]').textContent === 'From an agent 🤖');
+  await page.locator(`${row(0)} .as`, { hasText: 'From an agent 🤖' }).waitFor();
+  await reload();
   assert.equal(await page.locator(`${row(0)} .as`).textContent(), 'From an agent 🤖');
-  // double-click edits the line that is there; saving it empty clears the aim
-  await page.dblclick('#aim [data-rename="aim"]');
-  await page.waitForSelector('#aim .editing');
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Backspace');
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.AM.space().aim === '');
-  await page.waitForFunction(() => document.querySelector('#aim [data-rename="aim"]').textContent === 'Add an aim');
-  assert.equal(await page.locator(`${row(0)} .as`).count(), 0);
+  await t.api('/api/space/aim', { space: t.spaces[0].id, aim: '' });
+  await page.waitForFunction((s) => !document.querySelector(s), `${row(0)} .as`);
   assert.equal((await t.get('/api/state')).spaces[0].aim, '');
 });
 

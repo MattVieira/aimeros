@@ -1,14 +1,5 @@
-/* The aim line and the settings sheet. Lifted from design/split-view/shared/base.css and a/index.html. */
+/* The settings sheet. Lifted from design/split-view/shared/base.css and a/index.html. */
 
-/* ---------- the aim: one optional line, kept in view under the left header ---------- */
-#aim { border-bottom: 1px solid var(--line); background: linear-gradient(90deg, var(--acc-soft), transparent 75%); }
-.aimline { display: flex; align-items: center; gap: 8px; min-width: 0; height: 40px; padding: 0 14px; font-size: 13.5px; }
-.aimline svg { width: 16px; height: 16px; color: var(--acc); }
-.aimline .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.aimline .t.empty { color: var(--fg-3); font-weight: 450; cursor: text; }
-.aimline .t.empty:hover { color: var(--fg-2); }
-.aimline .t.editing { flex: 1; }
-.aimline .t.editing:empty::before { content: "Add an aim"; color: var(--fg-3); }
 
 /* ---------- settings: themes ---------- */
 #settings .mb { padding: 0 12px 16px; }

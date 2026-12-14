@@ -45,7 +45,7 @@ viewer('guide/frontmatter.md', async (pane, page) => {
   assert.deepEqual(await pane.locator('dt').allTextContents(), ['name', 'description', 'allowed-tools']);
   assert.match(await pane.locator('dd').nth(1).textContent(), /colon: and literal <b>markup<\/b> followed by/);
   assert.equal(await pane.locator('hr, .frontmatter b').count(), 0);
-  assert.deepEqual(await pane.locator('h1,h2').allTextContents(), ['Browser guide', 'Flight notes']);
+  assert.deepEqual(await pane.locator('h1,h2').allTextContents(), ['Browser guide', 'Before the flight', 'Flight notes']);
   assert.ok(await pane.evaluate(el => el.scrollWidth <= el.clientWidth));
   const url = page.url();
   await pane.getByText('Jump to flight notes').click();

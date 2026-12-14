@@ -31,7 +31,7 @@ test('a bash tab drives panes and the aim in its own space through the CLI', asy
   send('pane switch notes.md');
   await heading('notes');
   send('space aim set "Ship the plan"');
-  await page.locator('#aim .t', { hasText: 'Ship the plan' }).waitFor();
+  await page.locator('.sprow.cur .as', { hasText: 'Ship the plan' }).waitFor();
   send('pane close notes.md');
   await heading('plan');
   assert.deepEqual(await page.locator('.ptab .tt').allTextContents(), ['plan.md']);

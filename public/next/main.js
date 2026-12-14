@@ -5,7 +5,6 @@ import * as layout from '/assets/features/layout.js';
 import * as sidebar from '/assets/features/sidebar.js';
 import * as tabs from '/assets/features/tabs.js';
 import * as chat from '/assets/features/chat.js';
-import * as aim from '/assets/features/aim.js';
 import * as panes from '/assets/features/panes.js';
 import * as settings from '/assets/features/settings.js';
 
@@ -27,7 +26,7 @@ function shell() {
 
 await start();
 shell();
-for (const [name, f] of Object.entries({ layout, sidebar, tabs, chat, aim, panes, settings })) {
+for (const [name, f] of Object.entries({ layout, sidebar, tabs, chat, panes, settings })) {
   try { f.mount(AM); } catch (e) { console.error(`mount ${name}`, e); }
 }
 // The first `theme` went out before anything was listening.

@@ -88,12 +88,11 @@ svg .f { fill: currentColor; stroke: none; }
 #left { flex: 0 0 var(--split); display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); position: relative; }
 #right { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-2); }
 /* a slot nobody has filled takes no room */
-#tabstrip:empty, #aim:empty, #addr:empty, #lhead-tools:empty, #rtools:empty, #loose:empty, #sidetools:empty { display: none; }
+#tabstrip:empty, #addr:empty, #lhead-tools:empty, #rtools:empty, #loose:empty, #sidetools:empty { display: none; }
 #tabstrip { flex: none; min-width: 0; }
 #lrow { flex: none; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--line); min-width: 0; }
 #lhead { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
 #lhead-tools, #rtools { flex: none; display: flex; align-items: center; gap: 2px; }
-#aim { flex: none; min-width: 0; }
 #lbody { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
 #rstrip { flex: none; display: flex; align-items: flex-end; gap: 4px; height: 44px; padding: 0 8px 0 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); min-width: 0; }
 #panestrip { flex: 1; min-width: 0; height: 100%; }
@@ -164,14 +163,13 @@ body.reordering iframe { pointer-events: none; }
   body.drawer #sscrim { opacity: 1; pointer-events: auto; }
   #hamb, #dclose { display: inline-grid; }
   .crow { min-height: 46px; }
-  /* The header stays put. Under it sits one chip row, the tabs in chat and the panes in panes, then the aim,
+  /* The header stays put. Under it sits one chip row, the tabs in chat and the panes in panes,
      then whichever body the switch picked. Both halves dissolve into the column so their parts can interleave. */
   #split { flex-direction: column; }
   #left, #right { display: contents; }
   #divider { display: none; }
   #lrow { order: 1; height: 52px; padding: 0 8px 0 2px; }
   #tabstrip, #rstrip { order: 2; }
-  #aim { order: 3; }
   #lbody, #addr { order: 4; }
   #view { order: 5; }
   #lbody { background: var(--bg); }

@@ -13,14 +13,14 @@ const bg = (p, sel) => p.evaluate((s) => getComputedStyle(document.querySelector
 const row = (i) => `.sprow[data-space="${t.spaces[i].id}"]`;
 // Opens a space unless it is open already: a second click on the same row is a double-click, and that renames it.
 const pick = async (i) => { if (!/\bcur\b/.test(await page.locator(row(i)).getAttribute('class'))) await page.click(row(i)); };
-const SLOTS = ['side', 'tree', 'loose', 'sidefoot', 'left', 'tabstrip', 'lhead', 'lhead-tools', 'aim', 'lbody', 'divider', 'right', 'panestrip', 'addr', 'view', 'rtools', 'overlays'];
+const SLOTS = ['side', 'tree', 'loose', 'sidefoot', 'left', 'tabstrip', 'lhead', 'lhead-tools', 'lbody', 'divider', 'right', 'panestrip', 'addr', 'view', 'rtools', 'overlays'];
 
 test('every slot from contracts.md is in the page, in layout A order', async () => {
   for (const id of SLOTS) assert.equal(await page.locator(`#${id}`).count(), 1, `#${id}`);
   const order = (ids) => page.evaluate((list) => list.map((id) => document.getElementById(id)).every((el, i, all) => !i || (all[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)), ids);
-  assert.ok(await order(['tabstrip', 'lhead', 'lhead-tools', 'aim', 'lbody']), 'left half order');
+  assert.ok(await order(['tabstrip', 'lhead', 'lhead-tools', 'lbody']), 'left half order');
   assert.ok(await order(['panestrip', 'rtools', 'addr', 'view']), 'right half order');
-  assert.ok(await page.evaluate(() => ['tabstrip', 'lhead', 'aim', 'lbody'].every((id) => document.getElementById('left').contains(document.getElementById(id)))));
+  assert.ok(await page.evaluate(() => ['tabstrip', 'lhead', 'lbody'].every((id) => document.getElementById('left').contains(document.getElementById(id)))));
   assert.ok(await page.evaluate(() => ['panestrip', 'rtools', 'addr', 'view'].every((id) => document.getElementById('right').contains(document.getElementById(id)))));
 });
 

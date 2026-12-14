@@ -214,7 +214,6 @@ Slots in `index.html`. A feature fills its own and leaves the rest:
 | `#tabstrip` | tabs (T7) |
 | `#lhead` | the conversation's header: icon, title, sub-line, chat/terminal toggle, menu (T6) |
 | `#lhead-tools` | layout buttons on the left (T10) |
-| `#aim` | the aim line (T9) |
 | `#lbody` | chat and terminal (T6) |
 | `#divider` | T10 |
 | `#right` | the right half's frame (T2) |
@@ -386,7 +385,7 @@ What the shell decided, and what the captain changed while it was being built. L
 
 - Beyond the slots: `#lrow` is the left header row (`#hamb`, `#lhead`, `#mseg`, `#lhead-tools`), `#rstrip` the right strip row (`#panestrip`, `#rtools`), `#sidetools` an empty span in the sidebar head for a `+`. A slot with nothing in it takes no room (`:empty`), so fill yours with elements, not whitespace.
 - `/xterm.css` is linked. `marked`, `DOMPurify`, `Terminal` and `FitAddon` are globals by the time `mount` runs.
-- Phone: `body[data-m]` is `"chat"` or `"panes"`. `#left` and `#right` are `display: contents` there, and the column runs `#lrow`, the chip row (`#tabstrip` in chat, `#rstrip` in panes), `#aim`, then `#lbody` or `#addr` and `#view`. `shell.css` does the hiding. `#mseg-count` is the pane count on the switch, the element T10 pulses. `#lhead-tools` and `#rtools` are hidden.
+- Phone: `body[data-m]` is `"chat"` or `"panes"`. `#left` and `#right` are `display: contents` there, and the column runs `#lrow`, the chip row (`#tabstrip` in chat, `#rstrip` in panes), then `#lbody` or `#addr` and `#view`. `shell.css` does the hiding. `#mseg-count` is the pane count on the switch, the element T10 pulses. `#lhead-tools` and `#rtools` are hidden.
 - `shell.css` holds the shared pieces: tokens, `.ib`, `.grow`, `.aicon` (`claude`, `codex`, `shell`), `.sd`, `.stl`, `.badge`, `.pulse`, `.sec`, `.msheet`, `.toast`, `.editing`, `.lift`, `.drag`. Its keyframes are prefixed `am-`. The tokens `--scrim` and `--shadow` stand in for the mockup's `rgba(0,0,0,…)`.
 
 **AM**
@@ -432,7 +431,7 @@ What the aim, settings and themes card decided where the sections above left roo
 1. **The theme table has sixteen entries.** Keys: `aimeros`, `dracula`, `nord`, `tokyo-night`, `catppuccin-mocha`, `catppuccin-latte`, `rose-pine`, `gruvbox-dark`, `everforest-dark`, `one-dark`, `monokai`, `ayu-dark`, `github-dark`, `solarized-dark`, `solarized-light`, `github-light`. Every entry has `name`, `bg`, `bg2`, `s1`, `s2`, `s3`, `fg`, `fg2`, `fg3`, `acc`, `ink`, `ok`, `warn`, `bad` and `ansi`. `light: 1` is on the three light ones only. The server stores any string as a theme key, and a key the table lacks draws as `aimeros`.
 2. **`ansi`** is 16 hex colours in xterm's order: black, red, green, yellow, blue, magenta, cyan, white, then the bright eight. It rides on the `theme` event and on `AM.ui.theme()` with the rest of the entry.
 3. **`termTheme(entry)`**, exported by `/next/themes.js`, turns an entry or the `theme` payload into an xterm.js theme: `background` is `bg`, `foreground` is `fg`, `cursor` is `acc`, `selectionBackground` is `acc` at 35%, plus `black` … `brightWhite` from `ansi`. The terminal (T6) sets `term.options.theme = termTheme(payload)` on every `theme` event. T6 had not landed when this card closed, so no themed terminal was checked by eye.
-4. **The aim line** is `#aim > .aimline > span.t[data-rename="aim"]`. With no aim the span has class `empty` and reads "Add an aim", and a click anywhere on the line starts the edit. `#aim` is empty, and takes no room, when the selected conversation is in no space. The save goes to the space selected when the edit ends.
+4. **The aim** shows only as the `.as` line under its space in the sidebar. The chat column has no aim line: it cost a row of height for text the sidebar already shows. Agents set it with `aimeros space aim set`.
 5. **Settings** is `#settings.msheet.dyn`, put up with `AM.ui.sheet(el, {clear: true})` on `settings.open` and removed by `closeOverlays()`. `AM.emit('settings.open', 'space')` opens it on the space's switch; anything else opens it on "Global". Cards are `.th[data-theme="<key>"]`, the chosen one has `on`, and "Same as global" is `data-theme=""`. The switch is `[data-scope="global"]` and `[data-scope="space"]`; the second is left out when no space is selected.
 6. **The recolour waits for the state push.** A click posts and marks its card at once; the window, the rows and the sheet change when `/live` brings the new state, about 100 ms later. Nothing in the client holds a theme of its own.
 7. **`css/settings.css` holds the aim line's styles too**, and scopes every settings rule under `#settings` (`.seg`, `.themes`, `.th`), so another feature may use those class names.
