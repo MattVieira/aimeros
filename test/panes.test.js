@@ -33,9 +33,9 @@ test.before(async () => {
 test.after(async () => { site.close(); await t.stop(); });
 
 // fetch() tidies a path before it sends it; this one does not.
-const raw = (p) => new Promise((ok, no) => {
+const raw = (p, headers = {}) => new Promise((ok, no) => {
   const u = new URL(t.url);
-  http.get({ host: u.hostname, port: u.port, path: p }, (res) => {
+  http.get({ host: u.hostname, port: u.port, path: p, headers }, (res) => {
     let body = '';
     res.on('data', (d) => { body += d; });
     res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body }));
@@ -161,6 +161,25 @@ test('raw and sibling files are served sandboxed, and nothing outside the folder
   assert.doesNotMatch(r.body, /root:/);
 
   assert.equal((await raw(`/pane/${html.id}/f/nope.js`)).status, 404);
+});
+
+test("a pane's page can fetch its own folder, and only it gets CORS", async () => {
+  const html = (await space(A.id)).panes.find((p) => p.title === 'page.html');
+  const host = new URL(t.url).host;
+  const ours = { origin: 'null' };
+  let r = await raw(`/pane/${html.id}/f/app.js`, ours);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['access-control-allow-origin'], 'null', 'its sandboxed page reads the file');
+  assert.equal(r.headers['content-security-policy'], 'sandbox allow-scripts allow-forms allow-popups', 'still sandboxed');
+  for (const h of [{}, { origin: 'https://evil.example' }, { origin: `http://${host}` }]) {
+    r = await raw(`/pane/${html.id}/f/app.js`, h);
+    assert.equal(r.headers['access-control-allow-origin'], undefined, JSON.stringify(h));
+  }
+  // /api stays shut to that page: no CORS on a read, 403 on a write.
+  r = await raw('/api/state', ours);
+  assert.equal(r.headers['access-control-allow-origin'], undefined);
+  const post = await fetch(`${t.url}/api/pane/switch`, { method: 'POST', headers: { ...ours, 'content-type': 'application/json' }, body: JSON.stringify({ space: A.id, pane: html.id }) });
+  assert.equal(post.status, 403);
   assert.equal((await raw(`/pane/${html.id}/f/`)).status, 404);
   assert.equal((await raw('/pane/pzzzzzz/raw')).status, 404);
   assert.equal((await raw('/pane/pzzzzzz/f/app.js')).status, 404);

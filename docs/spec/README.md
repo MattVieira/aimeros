@@ -105,7 +105,7 @@ here.now pages and board artifacts need no kind of their own. A here.now page is
 
 - **Framing check.** When a URL pane opens, the server fetches the URL and reads `X-Frame-Options` and the CSP `frame-ancestors`. A site that refuses framing gets the fallback card: favicon, title, the reason, "Open in browser", "Copy link". An `http://` URL under an `https://` aimeros gets the card too, since the browser would block it.
 - **Kept alive.** Each pane gets one DOM node the first time you look at it, and keeps it until it closes. Switching panes or spaces hides nodes and never moves or rebuilds them, so a page keeps its scroll and its state.
-- **Sandbox.** File panes are served with `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups`, and every write route rejects requests that carry a foreign `Origin`. A page in a pane cannot send keys to a terminal.
+- **Sandbox.** File panes are served with `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups`, and every write route rejects requests that carry a foreign `Origin`. A page in a pane cannot send keys to a terminal. Its origin is opaque, so a pane file answers a request with `Origin: null` with `Access-Control-Allow-Origin: null`: the page can `fetch()` files in its own folder. `/api` never answers CORS.
 - **Add a pane.** `+` opens a picker: paste a URL, or pick a markdown or HTML file from the space's folder.
 
 ## 4. The agent interface
