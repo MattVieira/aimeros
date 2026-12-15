@@ -266,7 +266,7 @@ export async function showFile(host, p) {
   const url = '/pane/' + p.id + '/raw';
   const ext = p.path.split('.').pop().toLowerCase();
   const sourceView = !VIEWERS.has(p.kind) && (host.dataset.view === 'source' || !RENDERED.has(p.kind));
-  host.classList.toggle('editing', sourceView);
+  host.classList.toggle('in-editor', sourceView);
   // A rendered html page reloads in place.
   const frame = !sourceView && p.kind === 'html' && host.querySelector(':scope > iframe');
   if (frame) { stop(host); frame.src = frame.getAttribute('src'); return; }
@@ -297,7 +297,7 @@ export async function showFile(host, p) {
         const r = await fetch(url, { cache: 'no-store', signal });
         const content = source(await r.text(), p.kind, ext);
         host.replaceChildren(content);
-        host.classList.remove('editing');
+        host.classList.remove('in-editor');
         return;
       }
       if (signal.aborted) return;

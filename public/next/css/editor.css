@@ -1,5 +1,5 @@
 /* The file editor (features/viewers/editor.js) and the Source pill over a rendered file (viewers/files.js). */
-#view .pane.editing { overflow: hidden; }
+#view .pane.in-editor { overflow: hidden; }
 #view .ed { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
 #view .ebar { display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); color: var(--fg-2); font: 13px var(--sans); }
 #view .ebar button, #view .ebanner button, #view .vflip button { background: var(--surface-2); border-radius: 7px; padding: 6px 10px; color: var(--fg-2); font: 12px var(--sans); white-space: nowrap; }
