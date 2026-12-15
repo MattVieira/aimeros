@@ -155,7 +155,8 @@ module.exports = (ctx) => {
 | `POST /api/pane/order` | `{space, ids}` | `{ok}` |
 | `GET /pane/<id>/raw` | | the pane's file |
 | `GET /pane/<id>/f/<relpath>` | | a file under the pane file's folder |
-| `GET /api/files` | `?space=&q=` | `{folder, files: ["docs/plan.md", …]}` |
+| `GET /api/files/list` | `?space=\|terminal=&dir=&hidden=1` | `{folder, dir, git, entries: [{name, dir, link?}]}`: one folder, folders first |
+| `GET /api/files/find` | `?space=\|terminal=&q=&hidden=1` | `{folder, files: ["docs/plan.md", …], more}`: every file whose path holds all the words, at most 500 |
 | `GET /api/schedules` | Sched | | `{list, failures}`; rescans the folders first |
 | `POST /api/schedule/run` | Sched | `{schedule, space?\|terminal?}` | `{run, terminal, tab, space}`; 409 when orphaned, broken or still running |
 | `POST /api/schedule/pause`, `/resume` | Sched | `{schedule, space?\|terminal?}` | `{schedule, paused}`; writes `paused:` into the file |
@@ -176,6 +177,7 @@ module.exports = (ctx) => {
 | `{type: "state", state}` | on connect, and after any change to the herdr doc, the terminal list or the store, debounced 80 ms |
 | `{type: "act", act: {kind, space, by, …}}` | after a route changed something. `kind` is the op name (`pane.open`, `pane.switch`, `pane.close`, `space.aim`, …). Pane kinds add `pane` (the id) and `title` |
 | `{type: "pane.changed", space, id}` | the file behind a pane changed on disk |
+| `{type: "files.changed", space, dir}` | a name came or went in a folder the Files pane listed (see "Files pane") |
 
 ## Client (`public/next/`)
 
@@ -336,7 +338,6 @@ t.page                     // a playwright Page on `${t.url}/next/`, after body[
 2. **What an act carries.** `pane.open` adds `{pane, title, existed, background}`, and is sent for a pane that was already open as well. `pane.switch`, `pane.close` and `pane.rename` add `{pane, title}`, with the new title on a rename. `pane.order` adds `{ids}`, the full order after the change.
 3. **`frame-ancestors` is open only with a bare `*` source.** `https://*.example.com` is not frameable. With several policies, every one has to allow it. Any `x-frame-options` value refuses, and `reason` is the header in lower case: `x-frame-options: deny`, `content-security-policy: frame-ancestors 'none'`.
 4. **A failed check is not retried.** The pane keeps `frameable: null` with the error in `reason` (`timeout`, `ENOTFOUND`, …). Opening the same URL again or restarting the server does not check again. Close it and open it to get a new check.
-5. **`GET /api/files` takes `?terminal=` as well as `?space=`.** A space with no folder, or one that is gone, answers `{folder, files: []}`. Inside a git repo the list has any depth and includes dot folders git would track; the three-level walk is only for a folder outside one.
 
 ## Details: herdr writes
 
@@ -511,11 +512,22 @@ t.page                     // a playwright Page on `${t.url}/next/`, after body[
 
 ## Details: file panes
 
-File panes add `pdf`, `video`, `audio`, `table`, `code`, `diff`, `drawing` and `binary`. State and list replies classify old text panes by path. The picker uses `GET /api/files?space=…&viewers=1` for supported extensions. Without the flag the Markdown and HTML list is unchanged.
+File panes add `pdf`, `video`, `audio`, `table`, `code`, `diff`, `drawing` and `binary`. State and list replies classify old text panes by path. They open from the Files pane, or by path with `aimeros pane open`.
 
 Both `/pane/:id/raw` and `/pane/:id/f/*` resolve inside the file's real parent folder, retain sandbox CSP and nosniff, and stream with Content-Length and Accept-Ranges. Single byte ranges include open ends and suffixes. Satisfiable ranges return 206 with Content-Range, unsatisfiable ones return 416 with `bytes */size`. Multipart ranges fall back to 200.
 
 Mounted panes keep scroll, PDF page, zoom and media position across switches. Hidden players pause. Closing releases the viewer. PDF.js paints one page at a time. Excalidraw previews are read-only. Text previews stop at 5 MiB, highlighting at 200,000 characters and table previews at 2,000 data rows or 30,000 cells. Oversize and binary files have a download link. See [the comparison](panes-parity.md).
+
+## Files pane
+
+The built-in `files` pane (`features/files.js`, `css/files.css`, `lib/routes/files.js`) is the space's folder as a tree.
+
+- **One folder per request.** `GET /api/files/list?dir=<rel>` lists one folder; the client asks for a folder when it is opened, and for the folders it remembers as open. `.git` is never listed; dot-files only with `hidden=1`. In a git work tree, what `git check-ignore` names is left out (a folder is asked with its slash, so `build/` patterns hit). Whether the folder is in a work tree is cached for 2 s.
+- **The fence.** `dir` is relative to the space's folder. An absolute `dir` is a 400; one that leads out of the real folder, by `..` or by a symlink, is a 403. A symlink to a folder inside is followed and listed under its own name; entries that are links carry `link: true`.
+- **The filter** is `GET /api/files/find`: `git ls-files -co --exclude-standard` in a work tree (cached 3 s, dropped on any watched change), else a walk of up to 20,000 entries that skips `node_modules` and dot folders. Tracked files gone from disk are dropped. The client draws the matches as a tree with every folder on the way open, and lights the words.
+- **Following the disk.** Each folder listed while the space has a Files pane gets an `fs.watch` (at most 300 per space, the oldest let go). Only `rename` events count, so an edit inside a file says nothing. They are debounced 150 ms into `files.changed {space, dir}`, and the client lists that folder again if it holds it; the open folders stay open. Closing the space's Files pane drops its watches. After a dropped socket the client lists every folder it holds again, which also renews the watches of a restarted server.
+- **Opening.** A click on a file is `POST /api/pane/open` with the absolute path, so it becomes its own pane and the active one; the explorer stays. A file already open is marked `open` and the one showing now is lit.
+- **Kept per space in `localStorage`** (`aimeros.files.<space>`): the open folders and the eye. Keys: ↓ from the filter into the tree, ↑/↓ between rows, → opens a folder, ← closes it or goes to the parent, Enter in the filter opens the only match, Esc clears it.
 
 ## Schedules
 
@@ -531,3 +543,13 @@ A schedule is a file: `<space folder>/.aimeros/schedules/<name>.sh` or `<name>.m
 - **Client** (`features/schedules.js`, `css/schedules.css`). `runOf(state, terminal)` and `runDot(run, conv)` let the tab strip and the sidebar draw a run's tab as a clock with its dot. `#runhead`, a row of `#left` under the strip, shows over a run's tab: name, result, when and next, Run now / Pause / Edit (Edit opens the file as a pane), and the run squares; a square opens its run's tab while it is open, else `#runview` with the output or transcript. The sidebar foot's Schedules button (above Settings) carries the failure badge and opens `#schedules`, every schedule with failures first and orphans last; opening it acks the failures. Closing a space's last tab says how many schedules will pause.
 - **The Schedules pane.** A built-in pane kind: `POST /api/pane/open {target: "schedules"}` (CLI `aimeros pane open schedules`) stores `{kind: "schedules", title: "Schedules", path: null, url: null}`, one per space (opening it again switches to it); `/pane/<id>/raw` is a 404 for it. `panes.js` draws its handle as a clock with `Schedules · N` (N = the space's schedules), its address line as `<folder>/.aimeros/schedules`, offers it first in the adder, and fills its node through `AM.schedulesPane(node)`, set by `features/schedules.js`, which redraws it on every state. The pane lists the space's schedules as cards (icon, name, description, when and next, the last 14 squares, a pill: Succeeded, Failed, Running, Paused). A card opens to Run now / Pause or Resume, the script or prompt, and the last 10 runs (time, result, took, summary, Open run → `#runview`). New schedule opens a form (name, type, description, every, body) that posts to `/api/schedule/new`.
 - **Script preview.** The sheet's rows and the pane's cards show the body (first 12 lines, then Show all) with an Edit button that opens the file as a pane; folded by default in the sheet, open in the pane.
+
+## The Changes pane
+
+A built-in pane kind, `git` (title Changes): git status plus git diff of the space's folder. Read-only: nothing stages, commits or writes.
+
+- **Server** (`lib/routes/git.js`). `GET /api/git?space=` (or `?terminal=`). git runs through `execFile` with a 10 s timeout, never a shell, with `GIT_OPTIONAL_LOCKS=0` so a poll never takes the index lock, and `--no-ext-diff --no-textconv`. Not a repo (or no folder, or no git) answers `{repo: false, folder, reason}`. A repo answers `{repo: true, root, sig, branch, detached, oid, upstream, ahead, behind, staged, unstaged, untracked, total, shown, limits}`; paths are relative to `root` (the whole repository, as `git status` shows it). Each file: `{path, orig?, code (M A D R C T U ?), status, added, removed, lines (the unified patch from the first @@), binary?, tooBig?, skipped?, truncated? (the patch's full length), size?}`. Untracked files are read directly (a symlink shows its target) and sent as an all-added patch.
+- **Caps** (`LIMITS`). 500 files listed; a file over 2 000 changed lines, or an untracked file over 256 KB, is `tooBig`; one patch is cut at 1 500 lines (`truncated`); 20 000 patch lines in all, then `skipped`. Binary (numstat `-`, or a NUL in an untracked file's first 8 KB) is `binary`. The client says each of these in words.
+- **Cheap refresh.** `sig` hashes the porcelain v2 status (which carries HEAD and the index hashes) with each changed file's size and mtime. `?since=<sig>` answers `{repo: true, same: true, sig}` when nothing moved, after one `git status` and a stat per changed file. Concurrent identical requests share one answer.
+- **Client** (`features/git.js`, `css/git.css`). `draw` builds the pane once and loads; later state pushes change nothing. While the pane is `.on` and the page visible, it polls every 3 s with `since`. The address line's reload asks without `since`. Branch, upstream and ↑ahead ↓behind, then Staged / Changes / Untracked, one fold per file (open by default when there are 12 files or fewer); Expand all / Collapse all; Unified or Side by side, the latter offered only when the pane is 600 px or wider (a `ResizeObserver` decides). A file name opens `root/path` as a pane (`/api/pane/open`); a deleted file's name is plain text. The handle counts the changed files. Folds, the view and the scroll survive every redraw. `rowsOf(lines)` and `pairsOf(rows)` turn a patch into rows and side-by-side pairs.
+- **Tests.** `test/git.test.js` (parsers, route, `since`), `test/e2e/git.e2e.js` (not a repo, sections, fold, side by side, open a file, live refresh, phone).

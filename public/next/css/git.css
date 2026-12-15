@@ -1,1 +1,76 @@
-/* The changes pane (features/git.js). */
+/* The Changes pane (features/git.js): branch, then staged / changes / untracked, each file a fold with its diff.
+   Colours are theme tokens only. */
+#view .pane.git { background: var(--bg); }
+.gitp { padding: 14px 16px 40px; display: grid; gap: 12px; min-width: 0; }
+.gitp .ghead { display: grid; gap: 10px; }
+.gitp .ghead[hidden] { display: none; }
+.gbr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; min-width: 0; }
+.gbr svg { width: 16px; height: 16px; color: var(--fg-3); flex: none; }
+.gbr b { font-family: var(--mono); font-weight: 650; overflow-wrap: anywhere; }
+.gup { font: 12.5px var(--mono); color: var(--fg-3); overflow-wrap: anywhere; }
+.gup.none { font-family: var(--sans); }
+.gab { font: 600 12px var(--mono); padding: 1px 7px; border-radius: 99px; background: var(--acc-soft); color: var(--acc); }
+.gab.even { background: var(--surface-2); color: var(--fg-3); font-family: var(--sans); font-weight: 550; }
+.gtools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gtools .grow { flex: 1; }
+.gsum { font-size: 12.5px; color: var(--fg-3); margin-right: 4px; }
+.gseg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 2px; }
+.gseg button { height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 550; color: var(--fg-2); }
+.gseg button.on { background: var(--bg); color: var(--fg); box-shadow: 0 0 0 1px var(--line-2); }
+
+.gsec { display: grid; gap: 6px; min-width: 0; }
+.gsec h3 { margin: 6px 0 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-3); }
+.gsec .gn { font-weight: 550; color: var(--fg-3); margin-left: 4px; }
+.gfile { border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface); min-width: 0; overflow: hidden; }
+.gfh { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 6px; cursor: pointer; min-width: 0; user-select: none; }
+.gfh:hover { background: var(--surface-2); }
+.gfh > svg { width: 15px; height: 15px; color: var(--fg-3); flex: none; }
+.gst { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font: 700 11px var(--mono); background: var(--surface-3); color: var(--fg-2); }
+.gst.s-M, .gst.s-T { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.gst.s-A, .gst.s-u, .gst.s-C { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.gst.s-D, .gst.s-U { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.gst.s-R { color: var(--acc); background: var(--acc-soft); }
+.gpath { flex: 1; min-width: 0; font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; }
+.gdir { color: var(--fg-3); }
+.gname { font: inherit; color: var(--fg); font-weight: 600; padding: 0; }
+button.gname:hover { color: var(--acc); text-decoration: underline; }
+.gcount { flex: none; display: flex; gap: 6px; font: 12px var(--mono); }
+.gadd { color: var(--ok); }
+.gdel { color: var(--bad); }
+.gbin { color: var(--fg-3); }
+.gfb { border-top: 1px solid var(--line); background: var(--bg); }
+.gnote { font-size: 12.5px; color: var(--fg-3); padding: 8px 12px; }
+.gempty { color: var(--fg-3); font-size: 13px; padding: 8px 2px; }
+.gempty.bad { color: var(--bad); }
+.gnorepo { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 48px 16px; color: var(--fg-2); }
+.gnorepo svg { width: 28px; height: 28px; color: var(--fg-3); }
+.gnorepo h3 { margin: 4px 0 0; font-size: 16px; color: var(--fg); }
+.gnorepo p { margin: 0; font-size: 13.5px; max-width: 460px; }
+.gnorepo code { font: 12.5px var(--mono); overflow-wrap: anywhere; }
+
+/* the diff: it scrolls sideways on its own, never the page */
+.gscroll { overflow-x: auto; }
+.gd { border-collapse: collapse; font: 12px/1.5 var(--mono); width: 100%; }
+.gd.uni { min-width: max-content; }
+.gd.sbs { table-layout: fixed; }
+.gd col.lnc { width: 44px; }
+.gd td { padding: 0 8px; vertical-align: top; }
+.gd .ln { width: 1%; min-width: 34px; text-align: right; color: var(--fg-3); user-select: none; -webkit-user-select: none; white-space: nowrap; opacity: .8; }
+.gd .cd { white-space: pre; color: var(--fg); }
+.gd.sbs .cd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.gd .mk { display: inline-block; width: 1.2ch; color: var(--fg-3); user-select: none; -webkit-user-select: none; }
+.gd tr.hunk td, .gd tr.note td { background: var(--acc-soft); color: var(--fg-3); padding-top: 2px; padding-bottom: 2px; }
+.gd tr.note td { background: transparent; font-style: italic; }
+.gd tr.add td, .gd td.add { background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.gd tr.del td, .gd td.del { background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.gd tr.add .mk { color: var(--ok); }
+.gd tr.del .mk { color: var(--bad); }
+.gd td.none { background: var(--bg-2); }
+.gd.sbs td.ln + td.cd { border-right: 1px solid var(--line); }
+
+@media (max-width: 599px) {
+  .gitp { padding: 12px 10px 40px; }
+  .gtools .rb { flex: 1; justify-content: center; }
+  .gtools .grow { display: none; }
+  .gsum { width: 100%; }
+}
