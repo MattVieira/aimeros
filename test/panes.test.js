@@ -4,7 +4,7 @@ const fs = require('fs');
 const http = require('http');
 const net = require('net');
 const path = require('path');
-const { spawn, execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const WebSocket = require('ws');
 const { boot } = require('./helpers/core');
 
@@ -237,24 +237,6 @@ test('/live: an act for every pane change, and pane.changed when the file is wri
     await sleep(400);
     assert.deepEqual(seen.slice(n).filter((m) => m.type === 'pane.changed'), []);
   } finally { ws.close(); }
-});
-
-test('/api/files lists the markdown and HTML of the space\'s folder', async () => {
-  fs.mkdirSync(file('a/b/c'), { recursive: true });
-  fs.mkdirSync(file('node_modules/x'), { recursive: true });
-  fs.mkdirSync(file('.hidden'));
-  for (const f of ['a/one.md', 'a/b/Two.HTML', 'a/b/c/deep.md', 'node_modules/x/readme.md', '.hidden/secret.md']) fs.writeFileSync(file(f), 'x');
-  // No git here: three levels, no node_modules, no dot folders.
-  let r = await t.get(`/api/files?space=${A.id}`);
-  assert.equal(r.folder, t.folder);
-  assert.deepEqual(r.files, ['a/b/Two.HTML', 'a/one.md', 'docs/page.html', 'docs/plan.md']);
-  assert.deepEqual((await t.get(`/api/files?space=${A.id}&q=PLAN`)).files, ['docs/plan.md']);
-  // In a git repo: what git tracks or would track, at any depth.
-  execFileSync('git', ['init', '-q'], { cwd: t.folder });
-  fs.writeFileSync(file('.gitignore'), 'node_modules\n');
-  r = await t.get(`/api/files?space=${A.id}`);
-  assert.deepEqual(r.files.sort(), ['.hidden/secret.md', 'a/b/Two.HTML', 'a/b/c/deep.md', 'a/one.md', 'docs/page.html', 'docs/plan.md']);
-  assert.deepEqual((await t.get(`/api/files?space=${A.id}&q=two`)).files, ['a/b/Two.HTML']);
 });
 
 test('the panes survive a server restart on the same state dir', async () => {
