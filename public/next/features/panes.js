@@ -144,7 +144,7 @@ export function mount(AM) {
   let emptyKey = null, tilesSig = null;
   // One tile per built-in kind: what can open here.
   const tiles = (sp) => `<div class="ptiles">${Object.values(kinds).sort((a, b) => (a.order || 99) - (b.order || 99)).map((k) =>
-    `<button class="ptile" data-kind="${esc(k.kind)}"><span class="pti">${icon(k.icon || 'file')}</span><b>${esc(k.title)}</b><small>${esc(k.blurb || '')}</small>${sp && sp.panes.some((p) => p.kind === k.kind) ? '<em>open</em>' : ''}</button>`).join('')}</div>`;
+    `<button class="ptile" data-kind="${esc(k.kind)}"><span class="pti">${icon(k.icon || 'file')}</span><span class="ptx"><b>${esc(k.title)}</b><small>${esc(k.blurb || '')}</small></span>${sp && sp.panes.some((p) => p.kind === k.kind) ? '<em>open</em>' : ''}</button>`).join('')}</div>`;
   function drawEmpty(c) {
     const key = !c ? 'nospace' : !c.panes.length ? 'none' : !c.panes.some((p) => p.id === c.active) ? 'pick' : '';
     empty.hidden = !key;

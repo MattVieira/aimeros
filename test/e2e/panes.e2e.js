@@ -163,7 +163,7 @@ test('a site that refuses framing gets the fallback card; one that allows it get
   assert.equal(await page.locator(`${node(ids.ok)} iframe`).getAttribute('referrerpolicy'), 'no-referrer');
   assert.equal(await page.locator(`${node(ids.ok)} .bcard`).count(), 0);
   assert.equal(await page.frameLocator(`${node(ids.ok)} iframe`).locator('#hi').textContent(), '/ok');
-  assert.equal(await page.locator('#addr .src span').first().textContent(), `${siteUrl.replace('http://', '')}/ok`);
+  assert.equal(await page.inputValue('#addr input[data-nav]'), `${siteUrl}/ok`); // editable: features/browser.js
 });
 
 test('an open posted with a terminal shows a toast naming that conversation', async () => {

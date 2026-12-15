@@ -8,6 +8,7 @@ aimeros pane open https://example.com --title "Example" --background
 aimeros pane list                                  # <id>  <kind>  <title>  <path or url>, * marks the active one
 aimeros pane switch plan.md                        # by id or by title; prints "switched to <id>"
 aimeros pane close plan.md                         # by id or by title; prints "closed <id>"
+aimeros pane navigate <id|title> example.com/docs   # a web page pane (or the browser start page) goes there
 ```
 
 - **What opens.** A path on this machine, relative to your cwd or absolute, or an `http(s)://` URL. Markdown is rendered. HTML runs live with the files beside it, so a page can load its own CSS, scripts and images by relative path. An image shows as the image, any other file as text.
@@ -21,3 +22,4 @@ aimeros pane close plan.md                         # by id or by title; prints "
 - **`aimeros pane open files`** opens the space's file explorer: its folder as a tree, git-ignored files left out, a filter over the whole folder. The user clicks a file to open it as its own pane. To show the user a file yourself, open the file, not the explorer.
 - **`aimeros pane open schedules`** opens the space's built-in Schedules pane (no file behind it; one per space). See [schedules.md](schedules.md).
 - **`aimeros pane open git`** opens the space's built-in Changes pane: the branch, ahead/behind its upstream, and every staged, unstaged and untracked file with its diff, refreshed on its own as files change. Read-only. Open it (with `--background` if the user did not ask) when you want the user to review what you changed; you read the changes yourself with `git status` and `git diff`.
+- **`aimeros pane open browser`** opens the space's browser start page: an address field and the space's recent addresses. **`aimeros pane navigate <pane> <url>`** sends that start page, or any web page pane, to an address: the same pane, now an ordinary web page pane titled by host and path (it prints `<id> at <url>`). An address without a scheme gets `https://` (`http://` for localhost and IP addresses). Use it to move a page you opened instead of opening another; to show something new beside it, `pane open <url>`.
