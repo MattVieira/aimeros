@@ -103,19 +103,6 @@
 #adder .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; font-size: 14px; }
 #adder .field input::placeholder { color: var(--fg-3); }
 #adder .go { height: 38px; padding: 0 14px; border-radius: 10px; background: var(--acc); color: var(--acc-ink); font-weight: 600; font-size: 13.5px; }
-#adder .fhead { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px; }
-#adder .fhead .lab { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); padding-left: 4px; white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
-#adder .fhead .field { height: 32px; }
-#adder .files { overflow: auto; padding: 0 6px 8px; }
-#adder .dir { font: 12px var(--mono); color: var(--fg-3); padding: 8px 8px 3px; display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-#adder .dir svg { width: 14px; height: 14px; }
-#adder .file { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px 0 22px; border-radius: 9px; font-size: 13.5px; text-align: left; color: var(--fg); }
-#adder .file:hover { background: var(--surface-3); }
-#adder .file svg { width: 16px; height: 16px; color: var(--fg-3); }
-#adder .file.html svg { color: var(--acc); }
-#adder .file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#adder .file small { margin-left: auto; color: var(--fg-3); font-size: 11.5px; flex: none; }
-#adder .file.open small { color: var(--acc); }
 
 /* ---------- the phone: the strip is the chip row ---------- */
 @media (max-width: 899px) {
@@ -177,3 +164,16 @@ body.picking #view .pane.on * { cursor: crosshair !important; }
 .pickveil { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: color-mix(in srgb, var(--acc) 10%, transparent); border: 2px dashed var(--acc); cursor: crosshair; }
 .pickveil span { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px; background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 8px 24px var(--shadow); }
 .pickveil svg { width: 18px; height: 18px; color: var(--acc); }
+
+/* The kinds of pane, as tiles: in the + and on an empty right side. */
+.ptiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#adder .ptiles { padding: 10px; border-bottom: 1px solid var(--line); }
+.pempty .ptiles { width: min(460px, 100%); margin-top: 18px; gap: 10px; }
+.ptile { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 2px; align-items: center; text-align: left; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-2); color: var(--fg); transition: border-color .15s, background .15s; }
+.ptile:hover { border-color: var(--acc-line); background: var(--surface-2); }
+.ptile .pti { grid-row: span 2; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--acc-soft, var(--bg)); color: var(--acc); }
+.ptile .pti svg { width: 18px; height: 18px; }
+.ptile b { font-size: 14px; font-weight: 600; }
+.ptile small { font-size: 12px; color: var(--fg-3); line-height: 1.3; }
+.ptile em { position: absolute; top: 8px; right: 10px; font-style: normal; font-size: 11px; color: var(--fg-3); }
+.pempty-in { padding: 40px; color: var(--fg-3); text-align: center; }

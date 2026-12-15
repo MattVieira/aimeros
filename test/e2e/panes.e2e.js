@@ -39,14 +39,12 @@ const until = async (fn, what, ms = 4000) => {
 };
 const counter = (id) => page.frameLocator(`${node(id)} iframe`).locator('#b');
 
-test('with no panes the view says so and offers the picker', async () => {
-  assert.match(await page.locator('#view .pempty').textContent(), /No panes in this space/);
+test('with no panes the view offers a tile per kind of pane', async () => {
+  assert.match(await page.locator('#view .pempty').textContent(), /Open a pane/);
   assert.equal(await page.locator('#panestrip .ptab').count(), 0);
   assert.ok(!(await page.locator('#addr').isVisible()));
-  await page.click('#view .pempty [data-add]');
-  await page.waitForSelector('#adder');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('#adder', { state: 'detached' });
+  await page.waitForSelector('#view .pempty .ptile[data-kind="files"]');
+  assert.deepEqual(await page.locator('#view .pempty .ptile').evaluateAll((b) => b.map((x) => x.dataset.kind)), ['files', 'git', 'browser', 'schedules']);
 });
 
 test('an md file opened through the API gets a handle and renders; a rewrite on disk shows within 2 s', async () => {
@@ -181,29 +179,18 @@ test('an open posted with a terminal shows a toast naming that conversation', as
   assert.equal(await page.locator('.toast', { hasText: 'switched to agent.md' }).count(), 0);
 });
 
-test('the picker lists the space\'s files, marks an open one, and opens what you pick', async () => {
+test('the + offers the kinds of pane, and a file opened by path shows', async () => {
   write('docs/plan.md', '# The plan\n');
   await page.click('#panestrip [data-add]');
-  await page.waitForSelector('#adder .file[data-rel="docs/plan.md"]');
-  assert.match(await page.locator('#adder .file[data-rel="notes.md"]').getAttribute('class'), /\bopen\b/);
-  assert.doesNotMatch(await page.locator('#adder .file[data-rel="docs/plan.md"]').getAttribute('class'), /\bopen\b/);
-  await page.fill('#addq', 'plan');
-  await page.waitForFunction(() => document.querySelectorAll('#adder .file').length === 1);
-  await page.click('#adder .file[data-rel="docs/plan.md"]');
+  await page.waitForSelector('#adder .ptile[data-kind="files"]');
+  for (const k of ['files', 'git', 'browser', 'schedules']) assert.equal(await page.locator(`#adder .ptile[data-kind="${k}"]`).count(), 1, k);
+  await page.keyboard.press('Escape');
   await page.waitForSelector('#adder', { state: 'detached' });
-  const plan = await until(async () => (await panes()).panes.find((p) => p.path === path.join(t.folder, 'docs/plan.md')), 'the pane in the state');
-  ids.plan = plan.id;
+  const { id } = await t.api('/api/pane/open', { space: S0, target: path.join(t.folder, 'docs/plan.md') });
+  ids.plan = id;
   await page.waitForSelector(`${tab(ids.plan)}.on`);
   await page.waitForSelector(`${node(ids.plan)}.on .doc h1`);
   assert.equal(await page.locator(`${node(ids.plan)} .doc h1`).textContent(), 'The plan');
-
-  // a file that is already open is switched to, not opened twice
-  const before = (await panes()).panes.length;
-  await page.click('#panestrip [data-add]');
-  await page.click('#adder .file.open[data-rel="notes.md"]');
-  await page.waitForSelector(`${tab(ids.notes)}.on`);
-  await until(async () => (await panes()).active === ids.notes, 'the switch in the state');
-  assert.equal((await panes()).panes.length, before);
 
   // a URL typed into the field opens on Enter
   await page.click('#panestrip [data-add]');
@@ -263,11 +250,10 @@ test('phone: an agent\'s pane leaves you in the chat, one you pick takes you to 
     assert.equal(await phone.evaluate(() => document.body.dataset.m), 'chat');
     assert.ok(!(await phone.locator('#panestrip').isVisible()));
 
-    write('phone-pick.md', '# Picked on the phone\n');
     await phone.evaluate(() => window.AM.emit('panes.add'));
-    await phone.tap('#adder .file[data-rel="phone-pick.md"]');
+    await phone.tap('#adder .ptile[data-kind="schedules"]');
     await phone.waitForFunction(() => document.body.dataset.m === 'panes');
-    await phone.waitForFunction(() => (document.querySelector('#view .pane.md.on .doc h1') || {}).textContent === 'Picked on the phone');
+    await phone.waitForSelector('#view .pane.schedules.on .sched-pane');
     // the strip is the chip row
     assert.ok(await phone.locator('#panestrip .ptab.on').isVisible());
     assert.equal(await phone.locator('#panestrip .ptab.on').evaluate((e) => getComputedStyle(e).borderTopLeftRadius), '99px');

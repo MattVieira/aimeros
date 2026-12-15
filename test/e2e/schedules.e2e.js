@@ -120,7 +120,7 @@ test('a schedule whose space is gone shows as "no space" and cannot run', async 
 
 test('the schedules pane: opened from the adder, a card per schedule; a card opens to Run now, and the run lands in its table', async () => {
   await page.click('#panestrip [data-add]');
-  await page.click('#adder [data-builtin="schedules"]');
+  await page.click('#adder [data-kind="schedules"]');
   const pane = '#view .pane.schedules.on';
   await page.waitForSelector(`${pane} .scard`);
   assert.match(await page.locator('#panestrip .ptab.on').textContent(), /^Schedules · 2$/);

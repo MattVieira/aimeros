@@ -81,11 +81,6 @@
 
 /* the built-in pane: one space's schedules as cards (mockup "A · Schedules pane") */
 .ptab .tn { color: var(--fg-3); flex: none; }
-#adder .builtin { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 12px; margin: 8px 6px 0; width: calc(100% - 12px); border-radius: 9px; border: 1px solid var(--line-2); font-size: 13.5px; text-align: left; color: var(--fg); }
-#adder .builtin:hover { background: var(--surface-3); }
-#adder .builtin svg { width: 16px; height: 16px; color: var(--brand); }
-#adder .builtin span { flex: 1; }
-#adder .builtin small { color: var(--fg-3); font-size: 12px; }
 #view .pane.schedules { background: var(--bg); }
 .sched-pane { padding: 18px 20px 40px; display: grid; gap: 10px; max-width: 900px; }
 .sched-pane .phead { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 4px; }

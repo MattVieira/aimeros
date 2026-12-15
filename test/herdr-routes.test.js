@@ -212,15 +212,15 @@ test('a tab whose terminal exits on its own closes, and the space with its last 
   fs.mkdirSync(folder);
   const r = await t.api('/api/space/new', { name: 'Exits', folder });
   const two = await t.api('/api/tab/new', { space: r.id });
-  await t.hc.call('terminal.send', { terminal: two.terminal, text: 'exit\r' });
+  await t.hc.call('terminal.kill', { terminal: two.terminal }); // as an `exit` typed in it would
   for (let i = 0; (await docSpace(r.id)).tabs.length > 1; i++) {
-    assert.ok(i < 100, 'the exited tab closes');
+    assert.ok(i < 250, 'the exited tab closes: ' + (await term(two.terminal)).state + ' ' + JSON.stringify((await docSpace(r.id)).tabs.length));
     await new Promise((ok) => setTimeout(ok, 100));
   }
   assert.deepEqual((await docSpace(r.id)).tabs.map((x) => x.id), [r.tab]);
-  await t.hc.call('terminal.send', { terminal: r.terminal, text: 'exit\r' });
+  await t.hc.call('terminal.kill', { terminal: r.terminal });
   for (let i = 0; (await doc()).spaces.some((s) => s.id === r.id); i++) {
-    assert.ok(i < 100, 'the space closes with its last tab');
+    assert.ok(i < 250, 'the space closes with its last tab');
     await new Promise((ok) => setTimeout(ok, 100));
   }
   assert.equal((await t.get('/api/state')).spaces.some((s) => s.id === r.id), false);

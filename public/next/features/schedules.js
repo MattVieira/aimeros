@@ -1,7 +1,7 @@
 // Schedules (docs/internals.md, "Schedules"): the header over a run's tab, the sheet that lists every
 // schedule across spaces, and the viewer for a past run. The state's `schedules` is all it reads.
 // tabs.js and sidebar.js import runOf/runDot to draw a run's tab with a clock. The built-in `schedules` pane
-// (one space's schedules, as cards) is drawn here too: panes.js calls AM.schedulesPane(node) to fill it.
+// (one space's schedules, as cards) is drawn here too, registered with AM.paneKind.
 
 const FAILED = ['fail', 'timeout'];
 const lists = (st) => (st && st.schedules && st.schedules.list) || [];
@@ -218,7 +218,12 @@ export function mount(AM) {
     if (list.dataset.sig !== html) { list.dataset.sig = html; list.innerHTML = html; }
   }
   const drawPanes = () => document.querySelectorAll('#view .pane.schedules').forEach(drawPane);
-  AM.schedulesPane = drawPane;
+  AM.paneKind('schedules', {
+    title: 'Schedules', icon: 'clock', blurb: 'Scripts and prompts that run on their own', order: 4,
+    draw: (n) => drawPane(n),
+    count: (p, sp) => lists(AM.state).filter((s) => s.space === sp.id).length,
+    source: (p, sp) => `${String((sp && sp.folder) || '').split('/').filter(Boolean).pop() || ''}/.aimeros/schedules`,
+  });
   const viewEl = $('#view');
   viewEl.addEventListener('click', (e) => {
     const n = e.target.closest('.pane.schedules');
