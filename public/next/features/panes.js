@@ -114,8 +114,7 @@ export function mount(AM) {
     n.dataset.url = p.url || '';
     n.className = `pane ${shape}${n.classList.contains('on') ? ' on' : ''}`;
     const title = esc(p.title);
-    if (shape === 'html') n.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups" src="${esc(fileUrl(p))}" title="${title}"></iframe>`;
-    else if (shape === 'frame') n.innerHTML = `<iframe src="${esc(p.url)}" title="${title}" referrerpolicy="no-referrer"></iframe>`;
+    if (shape === 'frame') n.innerHTML = `<iframe src="${esc(p.url)}" title="${title}" referrerpolicy="no-referrer"></iframe>`;
     else if (shape === 'card') n.innerHTML = card(p);
     else if (builtin(p)) { n.innerHTML = ''; builtin(p).draw(n, p, spaceOfPane(p.id)); }
     else showFile(n, p);
@@ -132,7 +131,7 @@ export function mount(AM) {
     const n = nodes.get(id), p = AM.state && findPane(id);
     if (!n || !p) return;
     const shape = n.dataset.shape;
-    if (shape === 'html' || shape === 'frame') {
+    if (shape === 'frame') {
       const f = $('iframe', n);
       f.src = f.getAttribute('src');
     } else if (builtin(p)) (builtin(p).reload || builtin(p).draw)(n, p, spaceOfPane(p.id));
@@ -210,7 +209,7 @@ export function mount(AM) {
   }
   const switchTo = (id) => { const c = cur(); if (c && c.active !== id) ask('/api/pane/switch', id, (x) => ({ panes: x.panes, active: id })); };
   // The same neighbour the store picks: the one to the right, else the one to the left.
-  const closePane = (id) => ask('/api/pane/close', id, (c) => {
+  const closePane = (id) => (nodes.get(id)?.dataset.dirty && !confirm('This pane has unsaved changes. Close it anyway?')) || ask('/api/pane/close', id, (c) => {
     const i = c.panes.findIndex((p) => p.id === id), panes = c.panes.filter((p) => p.id !== id);
     return { panes, active: c.active === id ? ((panes[i] || panes[i - 1] || {}).id || null) : c.active };
   });
@@ -265,8 +264,11 @@ export function mount(AM) {
   // What a point in a pane aimeros drew refers to: { box (anything with a rect), ref }.
   function pointAt(n, p, e) {
     const el = e.target;
-    if (!(el instanceof Element) || !n.contains(el) || el.closest('.tools')) return null;
+    if (!(el instanceof Element) || !n.contains(el) || el.closest('.tools, .vflip, .ebar, .ebanner, .cm-panels')) return null;
     if (el.tagName === 'CANVAS' && n.dataset.page) return { box: el, ref: { kind: 'page', page: n.dataset.page } };
+    // The editor (viewers/editor.js) answers for its own lines.
+    const ed = el.closest('.cm-editor');
+    if (ed) { const l = ed.lineAt && ed.lineAt(e.clientX, e.clientY); return l && { box: l.box, ref: { kind: 'line', line: String(l.line), text: P().squash(l.text) } }; }
     const code = el.closest('pre.txt code') || (el.matches('pre.txt') && el.querySelector('code'));
     if (code) { const l = lineAt(code, e.clientX, e.clientY); return l && { box: l.range, ref: { kind: 'line', line: String(l.line), text: P().squash(l.text) } }; }
     const tr = el.closest('table tr');
@@ -287,8 +289,8 @@ export function mount(AM) {
     };
     const key = (e) => { if (e.key === 'Escape') stopPick(); };
     let stop;
-    if (n.dataset.shape === 'html') {
-      const f = $('iframe', n);
+    if (n.dataset.shape === 'html' && $(':scope > iframe', n)) { // an html page, not its source in the editor
+      const f = $(':scope > iframe', n);
       const msg = (e) => {
         if (e.source !== f.contentWindow || !e.data) return;
         if (e.data.aimeros === 'picked') done(clean(e.data.ref));
