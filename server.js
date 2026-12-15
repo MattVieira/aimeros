@@ -7,6 +7,7 @@ const { WebSocketServer } = require('ws');
 const pty = require('node-pty');
 const { Hc } = require('./lib/hc');
 const models = require('./lib/models');
+const origin = require('./lib/origin');
 const { resolve, agentKind, Transcript, chatMeta, claudeSettings } = require('./lib/transcript');
 
 const PORT = +process.env.AIMEROS_PORT || 7330;
@@ -154,6 +155,7 @@ const body = (req) => new Promise((ok, no) => { const b = []; req.on('data', (d)
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (req.method !== 'GET' && !origin.allowed(req)) return json(res, 403, { error: 'foreign origin' });
     if (STATIC[url.pathname] && req.method === 'GET') {
       const [f, type] = STATIC[url.pathname];
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
@@ -261,6 +263,10 @@ const server = http.createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', (req, sock, head) => {
+  if (!origin.allowed(req)) {
+    sock.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
   const url = new URL(req.url, 'http://x');
   wss.handleUpgrade(req, sock, head, (ws) => (url.pathname === '/pty' ? ptySocket(ws, url) : liveSocket(ws)));
 });
