@@ -127,7 +127,7 @@ module.exports = (ctx) => {
 - `path` is an exact path, or a prefix ending in `/*`.
 - `body` is the parsed JSON body of a POST, `{}` when empty.
 - A thrown error with `status` becomes that status with `{error: message}`. Anything else is a 500.
-- **Guard.** Every non-GET request that carries an `Origin` header whose host is not the request's `Host` gets a 403. The loader applies it. The CLI sends no `Origin`.
+- **Guard.** The server rejects non-GET requests and WebSocket upgrades with a malformed or foreign `Origin` with 403; the origin's host must match the request's `Host`. Requests without `Origin`, including CLI requests, are accepted.
 - **`spaceFor({space, terminal})`.** `space` matches a space id, or a name exactly, or a name with its leading emoji dropped, case-insensitive. Otherwise `terminal` is resolved with `model.spaceOf`. Neither matching is a 404 with the message `not in a space: pass --space`.
 - **`act(kind, space, extra)`** broadcasts `{type: "act", act: {kind, space, by, ...extra}}`. Routes call it after a change an agent may have made, with `by` set to `body.terminal` or `"user"`.
 
