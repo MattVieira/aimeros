@@ -111,6 +111,7 @@ export function mount(AM) {
   function fill(n, p) {
     const shape = shapeOf(p);
     n.dataset.shape = shape;
+    n.dataset.url = p.url || '';
     n.className = `pane ${shape}${n.classList.contains('on') ? ' on' : ''}`;
     const title = esc(p.title);
     if (shape === 'html') n.innerHTML = `<iframe sandbox="allow-scripts allow-forms allow-popups" src="${esc(fileUrl(p))}" title="${title}"></iframe>`;
@@ -166,7 +167,8 @@ export function mount(AM) {
       let n = nodes.get(p.id);
       if (!n && p.id === c.active) n = make(p);
       if (!n) return;
-      if (n.dataset.shape !== shapeOf(p)) fill(n, p); // the framing check came back: the iframe gives way to the card
+      // The framing check came back (the iframe gives way to the card), or the pane went to another address.
+      if (n.dataset.shape !== shapeOf(p) || n.dataset.url !== (p.url || '')) fill(n, p);
       else if (builtin(p)) builtin(p).draw(n, p, c.sp);
       n.style.order = i + 1;
       n.classList.toggle('on', p.id === c.active);
@@ -184,7 +186,7 @@ export function mount(AM) {
     const k = p && builtin(p);
     const html = k && k.addr ? k.addr(p, c.sp)
       : k ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon('folder')}<span><bdi dir="ltr">${source(p, c.sp).html}</bdi></span><span class="live">live</span></div><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button>`
-      : p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span>${p.kind === 'url' ? '' : '<span class="live">live</span>'}</div><button class="ib sm" data-target aria-label="Point at something to reference it in the chat" title="Point at something to reference it in the chat">${icon('target')}</button><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
+      : p ? `<div class="src" title="${esc(source(p, c.sp).text)}">${icon(p.kind === 'url' ? 'globe' : 'folder')}${p.kind === 'url' ? `<input data-nav="${esc(p.id)}" value="${esc(p.url)}" aria-label="Address" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false">` /* features/browser.js */ : `<span dir="${p.path ? 'rtl' : 'ltr'}"><bdi dir="ltr">${source(p, c.sp).html}</bdi></span><span class="live">live</span>`}</div><button class="ib sm" data-target aria-label="Point at something to reference it in the chat" title="Point at something to reference it in the chat">${icon('target')}</button><button class="ib sm" data-reload="${esc(p.id)}" aria-label="Reload">${icon('reload')}</button><a class="ib sm" data-popout href="${esc(outside(p))}" target="_blank" rel="noopener" aria-label="Open in browser">${icon('ext')}</a>` : '';
     if (html !== addrHtml) addr.innerHTML = addrHtml = html;
   }
 

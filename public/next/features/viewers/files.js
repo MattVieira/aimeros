@@ -1,4 +1,5 @@
 import { pdf } from './pdf.js';
+import { makeEditor } from './editor.js';
 
 const md = new window.marked.Marked({ gfm: true });
 const purify = window.DOMPurify(window);
@@ -219,22 +220,64 @@ function player(tag, src) {
   return media;
 }
 
-export function dispose(host) {
+// Kinds shown rendered first, with a toggle to their source in the editor. Other text opens in the editor.
+const RENDERED = new Set(['md', 'html', 'table', 'drawing']);
+const VIEWERS = new Set(['image', 'pdf', 'audio', 'video', 'binary']);
+
+function stop(host) {
   host.controller?.abort();
   for (const media of host.querySelectorAll('audio,video')) media.pause();
+}
+export function dispose(host) {
+  stop(host);
+  host.disposed = true;
+  host.editor?.destroy();
+  host.editor = null;
+}
+
+// The pill over a rendered file that turns it to its source.
+function flip(host, p) {
+  const bar = element('div');
+  bar.className = 'vflip';
+  const b = element('button', host.editor?.isDirty() ? 'Source •' : 'Source');
+  b.type = 'button';
+  b.title = 'Edit the source';
+  b.onclick = () => { host.dataset.view = 'source'; showFile(host, p); };
+  bar.append(b);
+  return bar;
+}
+
+// The editor for a pane, made once and kept on the node while it lives (also while the rendered view shows).
+async function editor(host, p) {
+  if (host.editor) { await host.editor.check(); return host.editor; }
+  if (!host.editorMaking) {
+    host.editorMaking = makeEditor(p, {
+      preview: RENDERED.has(p.kind) ? () => { host.dataset.view = ''; showFile(host, p); } : null,
+      onDirty: (on) => { if (on) host.dataset.dirty = '1'; else delete host.dataset.dirty; },
+    }).finally(() => { host.editorMaking = null; });
+  }
+  const ed = await host.editorMaking;
+  if (host.disposed) { ed.destroy(); throw new Error('gone'); }
+  host.editor = host.editor || ed;
+  return host.editor;
 }
 
 export async function showFile(host, p) {
   const url = '/pane/' + p.id + '/raw';
   const ext = p.path.split('.').pop().toLowerCase();
+  const sourceView = !VIEWERS.has(p.kind) && (host.dataset.view === 'source' || !RENDERED.has(p.kind));
+  host.classList.toggle('editing', sourceView);
+  // A rendered html page reloads in place.
+  const frame = !sourceView && p.kind === 'html' && host.querySelector(':scope > iframe');
+  if (frame) { stop(host); frame.src = frame.getAttribute('src'); return; }
   const { scrollTop, scrollLeft } = host;
-  dispose(host);
+  stop(host);
   host.controller = new AbortController();
   const { signal } = host.controller;
   const note = element('p', 'Loading…');
   note.className = 'pnote';
   note.setAttribute('role', 'status');
-  host.replaceChildren(note);
+  if (!(sourceView && host.editor) && !host.editorMaking) host.replaceChildren(note);
   function fail(message) {
     if (signal.aborted) return;
     note.textContent = message + ' ';
@@ -242,9 +285,26 @@ export async function showFile(host, p) {
     link.download = p.path.split('/').pop();
     link.href = url;
     note.append(link);
-    host.replaceChildren(note);
+    host.replaceChildren(...(RENDERED.has(p.kind) && !sourceView ? [flip(host, p)] : []), note);
   }
   try {
+    if (sourceView) {
+      let ed;
+      try { ed = await editor(host, p); } catch (e) {
+        if (signal.aborted) return;
+        if (e.status) return fail(e.message);
+        // No editor (the bundle did not load): the read-only source, as before.
+        const r = await fetch(url, { cache: 'no-store', signal });
+        const content = source(await r.text(), p.kind, ext);
+        host.replaceChildren(content);
+        host.classList.remove('editing');
+        return;
+      }
+      if (signal.aborted) return;
+      if (ed.el.parentNode !== host) { host.replaceChildren(ed.el); ed.view.requestMeasure(); }
+      host.dataset.loaded = '1';
+      return;
+    }
     if (p.kind === 'binary') return fail('No inline preview for this file type.');
     if (p.kind === 'pdf') return await pdf(host, url, signal, Number(host.dataset.page), p.path.split('/').pop());
     let content;
@@ -254,23 +314,31 @@ export async function showFile(host, p) {
     } else if (p.kind === 'image') {
       content = picture(url, p.title);
       await content.decode();
+    } else if (p.kind === 'html') {
+      content = element('iframe');
+      content.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+      content.src = '/pane/' + p.id + '/f/' + encodeURIComponent(p.path.split('/').pop());
+      content.title = p.title;
     } else {
-      const response = await fetch(url, { cache: 'no-store', signal });
-      if (!response.ok) { note.textContent = response.status === 404 ? 'The file is gone from disk.' : 'Cannot read this file.'; return; }
-      if (Number(response.headers.get('content-length')) > 5 * 1024 * 1024) {
-        await response.body.cancel();
-        return fail('Text preview limited to 5 MiB.');
+      // An editor kept from the source view: follow the disk, and show its text, saved or not.
+      let text;
+      if (host.editor) { await host.editor.check(); text = host.editor.text(); } else {
+        const response = await fetch(url, { cache: 'no-store', signal });
+        if (!response.ok) { note.textContent = response.status === 404 ? 'The file is gone from disk.' : 'Cannot read this file.'; return; }
+        if (Number(response.headers.get('content-length')) > 5 * 1024 * 1024) {
+          await response.body.cancel();
+          return fail('Text preview limited to 5 MiB.');
+        }
+        text = await response.text();
       }
-      const text = await response.text();
       if (text.includes('\0')) return fail('Binary file.');
-      if (!text) { note.textContent = 'Empty file.'; return; }
-      if (p.kind === 'md') content = markdown(text, '/pane/' + p.id + '/f/');
+      if (!text) { content = element('p', 'Empty file.'); content.className = 'pnote'; }
+      else if (p.kind === 'md') content = markdown(text, '/pane/' + p.id + '/f/');
       else if (p.kind === 'drawing') content = await drawing(text);
-      else if (p.kind === 'table') content = await table(text, ext === 'tsv' ? '\t' : ',');
-      else content = source(text, p.kind, ext);
+      else content = await table(text, ext === 'tsv' ? '\t' : ',');
     }
     if (signal.aborted) return;
-    host.replaceChildren(content);
+    host.replaceChildren(...(RENDERED.has(p.kind) ? [flip(host, p)] : []), content);
     host.scrollTo(scrollLeft, scrollTop);
     host.dataset.loaded = '1';
   } catch {

@@ -28,10 +28,12 @@ function viewer(name, check) {
   });
 }
 
-viewer('notes.txt', async (pane) => assert.match(await pane.locator('.txt').textContent(), /nominal/));
+// Text and code open in the editor (viewers/editor.js); it scrolls in its own .cm-scroller.
+const scroller = (pane) => pane.locator('.cm-scroller');
+viewer('notes.txt', async (pane) => assert.match(await pane.locator('.cm-content').textContent(), /nominal/));
 viewer('flight.log', async (pane) => {
-  await pane.locator('.txt').waitFor();
-  await pane.evaluate(e => { e.scrollTop = 300; });
+  await pane.locator('.cm-editor').waitFor();
+  await scroller(pane).evaluate(e => { e.scrollTop = 300; });
 });
 viewer('flight.md', async (pane) => {
   await pane.locator('th').first().waitFor();
@@ -77,14 +79,11 @@ viewer('flight.csv', async (pane) => {
   assert.equal(await pane.locator('td').nth(5).textContent(), 'First line\nSecond line');
 });
 viewer('flight.tsv', async (pane) => assert.equal(await pane.locator('th').nth(1).textContent(), 'Duration'));
-for (const name of ['flight.json', 'flight.jsonl']) viewer(name, async (pane) => {
-  await pane.locator('.hljs-attr').first().waitFor();
-  if (name.endsWith('jsonl')) assert.equal(await pane.locator('.hljs-attr').count(), 2);
-});
-viewer('flight.js', async (pane) => pane.locator('.hljs-keyword').waitFor());
-viewer('flight.diff', async (pane) => {
-  await pane.locator('.hljs-addition').first().waitFor();
-  await pane.locator('.hljs-deletion').first().waitFor();
+// Highlighted: some span in a line is coloured differently from the line itself.
+const colours = (pane) => pane.locator('.cm-line').evaluateAll(ls => new Set(ls.flatMap(l => [...l.querySelectorAll('span')].map(s => getComputedStyle(s).color)).filter(c => c !== getComputedStyle(ls[0]).color)).size);
+for (const name of ['flight.json', 'flight.jsonl', 'flight.js', 'flight.diff']) viewer(name, async (pane) => {
+  await pane.locator('.cm-line span').first().waitFor();
+  assert.ok(await colours(pane) >= (name.endsWith('diff') ? 2 : 1));
 });
 viewer('unknown.bin', async (pane) => assert.equal(await pane.locator('a').getAttribute('download'), 'unknown.bin'));
 viewer('report.pdf', async (pane) => {
@@ -103,7 +102,7 @@ test('switching back keeps scroll, page and seek positions', async () => {
     const { id } = await show(name);
     for (const page of pages) {
       const pane = page.locator(`#view .pane.on[data-pane="${id}"]`);
-      if (name.endsWith('log')) assert.equal(await pane.evaluate(e => e.scrollTop), 300);
+      if (name.endsWith('log')) assert.equal(await scroller(pane).evaluate(e => e.scrollTop), 300);
       else if (name.endsWith('pdf')) await pane.getByText('2 / 2').waitFor();
       else assert.equal(await pane.locator('video,audio').evaluate(el => el.currentTime), 1.5);
     }
