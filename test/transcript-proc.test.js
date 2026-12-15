@@ -52,3 +52,31 @@ test('claude: a terminal with no pid, or one that is gone, falls back to the new
     assert.strictEqual(got.exact, false);
   }
 });
+
+test('codex: a new chat stays empty until its own rollout opens in the shared folder', async () => {
+  const now = new Date();
+  const dir = path.join(fs.realpathSync(home), '.codex/sessions', String(now.getFullYear()),
+    String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0'));
+  fs.mkdirSync(dir, { recursive: true });
+  const old = path.join(dir, 'rollout-old.jsonl');
+  const live = path.join(dir, 'rollout-live.jsonl');
+  const meta = (id) => JSON.stringify({ type: 'session_meta', payload: { id, cwd: '/work', source: 'cli' } }) + '\n';
+  fs.writeFileSync(old, meta('old') + JSON.stringify({
+    type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'previous chat' }] },
+  }) + '\n');
+
+  // Simulate Codex opening its rollout only after the first prompt.
+  const child = spawn('/bin/sh', ['-c', 'read prompt; exec 3<"$1"; echo ready; exec sleep 60', 'sh', live]);
+  const terminal = { pid: child.pid, cwd: '/work', status: { app: 'codex' } };
+  try {
+    assert.strictEqual(resolve(terminal).path, null);
+    fs.writeFileSync(live, meta('live'));
+    fs.appendFileSync(old, '\n');
+    const ready = require('node:events').once(child.stdout, 'data');
+    child.stdin.end('hello\n');
+    await ready;
+    const got = resolve(terminal);
+    assert.strictEqual(got.path, live);
+    assert.strictEqual(got.exact, true);
+  } finally { child.kill(); }
+});
