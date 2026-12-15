@@ -207,6 +207,25 @@ test('closing a space\'s last tab closes the space, in herdr and in aimeros', as
   assert.ok((await docSpace(A.id)) && (await docSpace(B.id)), 'the other spaces stay');
 });
 
+test('a tab whose terminal exits on its own closes, and the space with its last tab', async () => {
+  const folder = path.join(t.folder, 'exits');
+  fs.mkdirSync(folder);
+  const r = await t.api('/api/space/new', { name: 'Exits', folder });
+  const two = await t.api('/api/tab/new', { space: r.id });
+  await t.hc.call('terminal.send', { terminal: two.terminal, text: 'exit\r' });
+  for (let i = 0; (await docSpace(r.id)).tabs.length > 1; i++) {
+    assert.ok(i < 100, 'the exited tab closes');
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  assert.deepEqual((await docSpace(r.id)).tabs.map((x) => x.id), [r.tab]);
+  await t.hc.call('terminal.send', { terminal: r.terminal, text: 'exit\r' });
+  for (let i = 0; (await doc()).spaces.some((s) => s.id === r.id); i++) {
+    assert.ok(i < 100, 'the space closes with its last tab');
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  assert.equal((await t.get('/api/state')).spaces.some((s) => s.id === r.id), false);
+});
+
 test('a write is followed by an act and a state push on /live', async () => {
   const ws = new WebSocket(`${t.url.replace('http', 'ws')}/live`);
   const seen = [];

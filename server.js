@@ -42,6 +42,7 @@ async function refresh() {
     terminals = (await hc.call('terminal.list', {})).terminals;
     broadcast({ type: 'terminals', terminals: terminals.map(view) });
     stateSoon();
+    if (typeof reap === 'function') reap().catch((e) => console.error('reap', e.message));
   } catch (e) { console.error('refresh', e.message); }
 }
 refresh();
@@ -62,6 +63,7 @@ const store = require('./lib/store').open(STATE);
 const herdr = require('./lib/herdr').create({ hc });
 const model = require('./lib/model').create({ herdr, store, terminals: () => terminals, says: () => says });
 const routes = require('./lib/routes').create({ hc, store, herdr, model, terminals: () => terminals, broadcast, refresh, STATE, ROOT: __dirname });
+var reap = routes.ctx.tabs.reap;
 let stateTimer, stateRev = 0;
 function stateSoon() {
   clearTimeout(stateTimer);
